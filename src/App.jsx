@@ -22,6 +22,9 @@ import {
   Calendar,
   History,
   Sliders,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import {
   DEFAULT_FIREBASE_URL,
@@ -51,20 +54,46 @@ import ResumenView from './components/ResumenView';
 import AgendaView from './components/AgendaView';
 import { HistorialView, AdminView } from './components/AdminHistorialView';
 
-const NAV_ITEMS = [
-  { id: 'resumen', label: 'Resumen', icon: LayoutDashboard },
-  { id: 'caja', label: 'Caja', icon: ShoppingCart },
-  { id: 'agenda', label: 'Agenda', icon: Calendar },
-  { id: 'menu_promos', label: 'Menú y Promos', icon: Tag },
-  { id: 'cocina', label: 'Cocina', icon: ChefHat },
-  { id: 'despacho', label: 'Despacho', icon: Truck },
-  { id: 'motorista', label: 'Motorista', icon: Navigation },
-  { id: 'clientes', label: 'Clientes', icon: Users },
-  { id: 'inventario', label: 'Inventario', icon: Package },
-  { id: 'cobros', label: 'Cobros', icon: CreditCard },
-  { id: 'historial', label: 'Historial', icon: History },
-  { id: 'admin', label: 'Admin', icon: Sliders },
+const NAV_GROUPS = [
+  {
+    id: 'principal',
+    title: 'Principal',
+    items: [
+      { id: 'resumen', label: 'Resumen', icon: LayoutDashboard },
+    ],
+  },
+  {
+    id: 'operacion',
+    title: 'Operación diaria (BPM)',
+    items: [
+      { id: 'caja', label: 'Caja', icon: ShoppingCart },
+      { id: 'agenda', label: 'Agenda', icon: Calendar },
+      { id: 'cocina', label: 'Cocina', icon: ChefHat },
+      { id: 'despacho', label: 'Despacho', icon: Truck },
+      { id: 'motorista', label: 'Motorista', icon: Navigation },
+    ],
+  },
+  {
+    id: 'comercial',
+    title: 'Comercial y Gestión (CRM)',
+    items: [
+      { id: 'clientes', label: 'Clientes', icon: Users },
+      { id: 'menu_promos', label: 'Menú y Promos', icon: Tag },
+      { id: 'inventario', label: 'Inventario', icon: Package },
+      { id: 'cobros', label: 'Cobros', icon: CreditCard },
+    ],
+  },
+  {
+    id: 'control',
+    title: 'Control',
+    items: [
+      { id: 'historial', label: 'Historial', icon: History },
+      { id: 'admin', label: 'Admin', icon: Sliders },
+    ],
+  },
 ];
+
+const NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 
 const FB_NODES = {
   ORDERS_ONLINE: 'pedidos_online',
@@ -155,6 +184,8 @@ export default function App() {
   const [activeRoleId, setActiveRoleId] = useState('gerencia');
   const [activeTab, setActiveTab] = useState('resumen');
   const [showRoleModal, setShowRoleModal] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loginUser, setLoginUser] = useState('');
   const [loginPass, setLoginPass] = useState('');
   const [loginError, setLoginError] = useState('');
@@ -229,11 +260,12 @@ export default function App() {
       if (e.key === 'Escape') {
         if (showRoleModal) setShowRoleModal(false);
         else if (showConfig) setShowConfig(false);
+        else if (mobileMenuOpen) setMobileMenuOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [showRoleModal, showConfig]);
+  }, [showRoleModal, showConfig, mobileMenuOpen]);
 
   const broadcastChange = useCallback((type = 'update') => {
     try {
@@ -1123,15 +1155,88 @@ export default function App() {
     };
   }, [pedidosOnline, ordenesInternas, reclamos, cobranza]);
 
-  const allowedNavItems = useMemo(
-    () => NAV_ITEMS.filter((item) => activeRole.tabs.includes(item.id)),
+  const allowedNavGroups = useMemo(
+    () =>
+      NAV_GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter((item) => activeRole.tabs.includes(item.id)),
+      })).filter((group) => group.items.length > 0),
     [activeRole]
+  );
+
+  const currentNavItem = useMemo(
+    () => NAV_ITEMS.find((item) => item.id === activeTab) || NAV_ITEMS[0],
+    [activeTab]
   );
 
   const esSimulacion = configSistema.modoSistema === 'simulacion';
 
+  const renderNavGroups = (collapsed = false, closeMobile = false) => (
+    <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
+      {allowedNavGroups.map((group) => (
+        <div key={group.id} className="space-y-1">
+          {!collapsed ? (
+            <div className="px-3 pt-1 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-200/65">
+              {group.title}
+            </div>
+          ) : (
+            <div className="mx-2 my-1 border-t border-white/10" />
+          )}
+          {group.items.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            const count = badges[item.id] || 0;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                title={item.label}
+                onClick={() => {
+                  setActiveTab(item.id);
+                  if (closeMobile) setMobileMenuOpen(false);
+                }}
+                className={`relative w-full flex items-center ${
+                  collapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-3 py-2.5'
+                } rounded-xl text-xs font-bold transition ${
+                  active
+                    ? 'bg-white text-[#1B4332] shadow-sm'
+                    : 'text-emerald-50/90 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <div className={`flex items-center ${collapsed ? '' : 'gap-2.5 min-w-0'}`}>
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      active ? 'text-[#8B261D]' : 'text-emerald-200/85'
+                    }`}
+                  />
+                  {!collapsed && <span className="truncate">{item.label}</span>}
+                </div>
+                {count > 0 &&
+                  (collapsed ? (
+                    <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#8B261D] text-white text-[9px] font-black flex items-center justify-center">
+                      {count}
+                    </span>
+                  ) : (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
+                        active ? 'bg-[#8B261D] text-white' : 'bg-[#8B261D] text-white'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  ))}
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </nav>
+  );
+
+  const CurrentIcon = currentNavItem.icon;
+
   return (
-    <div className="min-h-screen bg-[#F6F5F2] text-gray-900 pb-12">
+    <div className="min-h-screen bg-[#F6F5F2] text-gray-900 flex">
       {/* Toast */}
       {toast && (
         <div
@@ -1144,127 +1249,247 @@ export default function App() {
         </div>
       )}
 
-      {/* Top Header Bar */}
-      <header className="sticky top-0 z-30 bg-white border-b border-stone-200 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+      {/* ==================== DESKTOP COLLAPSIBLE SIDEBAR ==================== */}
+      <aside
+        className={`hidden lg:flex flex-col sticky top-0 h-screen shrink-0 bg-[#163829] text-white border-r border-emerald-950/40 transition-all duration-200 z-30 ${
+          sidebarCollapsed ? 'w-[76px]' : 'w-64'
+        }`}
+      >
+        {/* Brand Header */}
+        <div
+          className={`px-3.5 py-3.5 border-b border-white/10 flex items-center ${
+            sidebarCollapsed ? 'justify-center' : 'justify-between gap-2'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
             <img
               src="/logo-arte-y-pizza.jpg"
               alt="Arte y Pizza"
-              className="w-10 h-10 rounded-full object-contain border border-stone-200 bg-white p-0.5 shrink-0"
+              className="w-9 h-9 rounded-full object-contain bg-white p-0.5 shrink-0 shadow-sm"
             />
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <h1 className="font-black text-base text-gray-900 leading-tight truncate">
-                  Sistema Arte y Pizza
-                </h1>
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                    syncOk
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-amber-100 text-amber-800'
-                  }`}
-                >
-                  {syncOk ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-                  {syncOk ? 'En vivo · Firebase 100%' : 'Conectando...'}
-                </span>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                    esSimulacion
-                      ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                      : 'bg-stone-100 text-stone-700 border border-stone-200'
-                  }`}
-                >
-                  {esSimulacion ? 'Simulación de clase' : 'Modo Empresa'}
-                </span>
+            {!sidebarCollapsed && (
+              <div className="min-w-0 leading-tight">
+                <div className="font-black text-sm text-white truncate">Arte y Pizza</div>
+                <div className="text-[10px] text-emerald-200/80 truncate">{TELEFONO_VISIBLE}</div>
               </div>
-              <p className="text-[11px] text-gray-500 truncate">
-                "El secreto del arte está en tu paladar" · Tel/WA: {TELEFONO_VISIBLE}
-                {lastSyncTime ? ` · Sync: ${lastSyncTime}` : ''}
-              </p>
-            </div>
+            )}
           </div>
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(true)}
+              title="Plegar menú lateral"
+              className="p-1.5 rounded-lg text-emerald-200 hover:text-white hover:bg-white/10 shrink-0"
+            >
+              <PanelLeftClose className="w-4 h-4" />
+            </button>
+          )}
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="px-3 py-1.5 rounded-xl bg-[#F8F6F2] border border-stone-200 text-xs flex items-center gap-2">
-              <UserCheck className="w-4 h-4 text-[#1B4332] shrink-0" />
-              <div className="leading-tight">
-                <span className="text-[10px] text-gray-500 block">Puesto activo</span>
-                <strong className="text-gray-900">{activeRole.puesto}</strong>
-              </div>
-            </div>
+        {/* Expand button when collapsed */}
+        {sidebarCollapsed && (
+          <div className="px-2.5 pt-2.5 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              title="Expandir menú lateral"
+              className="p-2 rounded-xl text-emerald-200 hover:text-white hover:bg-white/10"
+            >
+              <PanelLeftOpen className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
+        {/* Grouped Navigation */}
+        {renderNavGroups(sidebarCollapsed, false)}
+
+        {/* Sidebar Footer: Active User + Switch */}
+        <div className="p-2.5 border-t border-white/10 bg-black/15">
+          {sidebarCollapsed ? (
             <button
               type="button"
               onClick={() => {
                 setLoginError('');
                 setShowRoleModal(true);
               }}
-              className="px-3 py-2 rounded-xl bg-[#8B261D] hover:bg-[#731F17] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition"
+              title={`Puesto activo: ${activeRole.puesto} — Cambiar usuario`}
+              className="w-full p-2.5 rounded-xl bg-[#8B261D] hover:bg-[#731F17] text-white flex items-center justify-center transition"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              Cambiar usuario
+              <LogOut className="w-4 h-4" />
             </button>
-
-            <button
-              type="button"
-              onClick={syncFromFirebase}
-              title="Sincronizar ahora con Firebase"
-              className="p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-gray-700"
-            >
-              <RefreshCw className="w-4 h-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setTempFbUrl(fbUrl);
-                setShowConfig(true);
-              }}
-              title="Base de datos Firebase (100% en la nube)"
-              className="p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-gray-700"
-            >
-              <Settings className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Navigation Tabs */}
-        <div className="max-w-7xl mx-auto px-4 flex items-center gap-1.5 overflow-x-auto border-t border-stone-100 py-2">
-          {allowedNavItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            const count = badges[item.id] || 0;
-            return (
+          ) : (
+            <div className="space-y-2">
+              <div className="px-2.5 py-2 rounded-xl bg-white/10 flex items-center gap-2.5">
+                <UserCheck className="w-4 h-4 text-emerald-300 shrink-0" />
+                <div className="min-w-0 leading-tight">
+                  <div className="text-[11px] font-extrabold text-white truncate">
+                    {activeRole.nombre}
+                  </div>
+                  <div className="text-[10px] text-emerald-200/80 truncate">
+                    {activeRole.puesto}
+                  </div>
+                </div>
+              </div>
               <button
-                key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`px-3 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 transition ${
-                  active
-                    ? 'bg-[#1B4332] text-white shadow-sm'
-                    : 'text-gray-700 hover:bg-stone-100'
-                }`}
+                onClick={() => {
+                  setLoginError('');
+                  setShowRoleModal(true);
+                }}
+                className="w-full py-2 px-3 rounded-xl bg-[#8B261D] hover:bg-[#731F17] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition"
               >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{item.label}</span>
-                {count > 0 && (
+                <LogOut className="w-3.5 h-3.5" />
+                Cambiar usuario
+              </button>
+            </div>
+          )}
+        </div>
+      </aside>
+
+      {/* ==================== MOBILE SLIDE-OVER SIDEBAR ==================== */}
+      {mobileMenuOpen && (
+        <div
+          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 z-50 bg-black/60 lg:hidden flex"
+        >
+          <aside
+            onClick={(e) => e.stopPropagation()}
+            className="w-72 max-w-[85vw] h-full bg-[#163829] text-white flex flex-col shadow-2xl"
+          >
+            <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/logo-arte-y-pizza.jpg"
+                  alt="Arte y Pizza"
+                  className="w-9 h-9 rounded-full object-contain bg-white p-0.5 shrink-0"
+                />
+                <div className="leading-tight">
+                  <div className="font-black text-sm text-white">Arte y Pizza</div>
+                  <div className="text-[10px] text-emerald-200/80">{TELEFONO_VISIBLE}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="p-1.5 rounded-lg text-emerald-200 hover:bg-white/10"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {renderNavGroups(false, true)}
+
+            <div className="p-3 border-t border-white/10 bg-black/15 space-y-2">
+              <div className="text-xs leading-tight px-1">
+                <div className="font-extrabold text-white">{activeRole.nombre}</div>
+                <div className="text-[11px] text-emerald-200/80">{activeRole.puesto}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setLoginError('');
+                  setShowRoleModal(true);
+                }}
+                className="w-full py-2 px-3 rounded-xl bg-[#8B261D] hover:bg-[#731F17] text-white text-xs font-extrabold flex items-center justify-center gap-1.5"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Cambiar usuario
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* ==================== RIGHT WORKSPACE (COMPACT HEADER + CONTENT) ==================== */}
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        <header className="sticky top-0 z-20 bg-white border-b border-stone-200 shadow-sm">
+          <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="lg:hidden p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-gray-800"
+                title="Abrir menú"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+
+              <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 text-[#1B4332] flex items-center justify-center shrink-0">
+                <CurrentIcon className="w-4 h-4" />
+              </div>
+
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="font-black text-base text-gray-900 leading-tight truncate">
+                    {currentNavItem.label}
+                  </h1>
                   <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                      active ? 'bg-white text-[#1B4332]' : 'bg-[#8B261D] text-white'
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                      syncOk
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-100 text-amber-800'
                     }`}
                   >
-                    {count}
+                    {syncOk ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+                    {syncOk ? 'En vivo · Firebase 100%' : 'Conectando...'}
                   </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </header>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                      esSimulacion
+                        ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                        : 'bg-stone-100 text-stone-700 border border-stone-200'
+                    }`}
+                  >
+                    {esSimulacion ? 'Simulación de clase' : 'Modo Empresa'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-gray-500 truncate hidden sm:block">
+                  Sistema Arte y Pizza · "El secreto del arte está en tu paladar"
+                  {lastSyncTime ? ` · Sync: ${lastSyncTime}` : ''}
+                </p>
+              </div>
+            </div>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 pt-5">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginError('');
+                  setShowRoleModal(true);
+                }}
+                className="lg:hidden px-2.5 py-2 rounded-xl bg-[#8B261D] hover:bg-[#731F17] text-white text-xs font-extrabold flex items-center gap-1"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Usuario
+              </button>
+
+              <button
+                type="button"
+                onClick={syncFromFirebase}
+                title="Sincronizar ahora con Firebase"
+                className="p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-gray-700"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setTempFbUrl(fbUrl);
+                  setShowConfig(true);
+                }}
+                title="Base de datos Firebase (100% en la nube)"
+                className="p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-gray-700"
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="flex-1 w-full max-w-7xl mx-auto px-4 pt-5 pb-12">
         {activeTab === 'resumen' && (
           <ResumenView
             ordenesInternas={ordenesInternas}
@@ -1398,7 +1623,8 @@ export default function App() {
             showToast={showToast}
           />
         )}
-      </main>
+        </main>
+      </div>
 
       {/* Switch User Modal */}
       {showRoleModal && (
