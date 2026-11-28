@@ -1,12 +1,10 @@
-# Sistema Arte y Pizza — Control Operativo (App 2 · v3)
+# Sistema Arte y Pizza — Control Operativo (App 2 · v4.0)
 
-Sistema interno sincronizado en tiempo real con el **Menú de Pedidos (App 1 v3)** vía Firebase (`https://arte-y-pizza-default-rtdb.firebaseio.com`).
+Sistema interno BPM + CRM listo para operación real (Modo Empresa en blanco) y presentación académica (Modo Simulación de Clase), sincronizado 100 % en tiempo real vía Firebase (`https://arte-y-pizza-default-rtdb.firebaseio.com`).
 
-## Contacto oficial
-- Teléfono / WhatsApp: `+504 9580-0389`
-
-## Cómo actualizar en GitHub y Vercel
-1. Entra a tu repositorio `arte-y-pizza-sistema` en GitHub.
-2. Haz clic en **Add file → Upload files**.
-3. Arrastra todo el contenido descomprimido de esta carpeta (`index.html`, `package.json`, `public`, `src`, etc.) y haz clic en **Commit changes**.
-4. Vercel compila automáticamente todos los módulos de `src/` en ~45 segundos.
+## Novedades v4.0
+- **Modo Empresa (En Blanco) vs. Simulación de Clase:** Arranque limpio sin datos falsos; un botón carga una simulación completa para exposición y otro deja el sistema en blanco para la pizzería.
+- **Confirmación obligatoria en decisiones importantes:** Ventana de confirmación con **Confirmar / Cancelar** al borrar clientes, insumos, cuentas, motoristas, cerrar caja, cargar simulación o limpiar la base.
+- **CRUD completo:** Editar y eliminar en Clientes, Inventario y Cobros (con abonos parciales y saldos manuales).
+- **Historial buscable de órdenes:** Búsqueda por número, cliente, canal o estado con reimpresión de ticket y comanda.
+- **Administración en Firebase:** Cambio de contraseñas por puesto, activación/desactivación de acceso rápido demo, gestión de motoristas y capacidad diaria.

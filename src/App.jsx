@@ -20,6 +20,8 @@ import {
   Lock,
   Database,
   Calendar,
+  History,
+  Sliders,
 } from 'lucide-react';
 import {
   DEFAULT_FIREBASE_URL,
@@ -28,17 +30,13 @@ import {
   CHANNEL_NAME,
   ROLES_DEMO,
   DEFAULT_CATALOGO,
-  DEFAULT_CLIENTES,
   DEFAULT_INVENTARIO,
-  DEFAULT_ORDERS_INTERNAL,
-  DEFAULT_COBRANZA,
-  DEFAULT_FALLAS,
-  DEFAULT_ENCUESTAS,
-  DEFAULT_RECLAMOS,
+  DEFAULT_CONFIG_SISTEMA,
   OPCIONES_REGALIA,
   cleanDbUrl,
   calcularCajasPorOrden,
   evaluarCartera,
+  buildSimulationPayload,
 } from './data/initialData';
 import MenuPromosView from './components/MenuPromosView';
 import CajaView from './components/CajaView';
@@ -51,6 +49,7 @@ import {
 } from './components/ClientesInventarioCobrosView';
 import ResumenView from './components/ResumenView';
 import AgendaView from './components/AgendaView';
+import { HistorialView, AdminView } from './components/AdminHistorialView';
 
 const NAV_ITEMS = [
   { id: 'resumen', label: 'Resumen', icon: LayoutDashboard },
@@ -63,17 +62,23 @@ const NAV_ITEMS = [
   { id: 'clientes', label: 'Clientes', icon: Users },
   { id: 'inventario', label: 'Inventario', icon: Package },
   { id: 'cobros', label: 'Cobros', icon: CreditCard },
+  { id: 'historial', label: 'Historial', icon: History },
+  { id: 'admin', label: 'Admin', icon: Sliders },
 ];
 
 const FB_NODES = {
+  ORDERS_ONLINE: 'pedidos_online',
   ORDERS_INTERNAL: 'ordenes_internas',
+  CATALOGO: 'catalogo_menu_v3',
   CLIENTES: 'clientes',
   INVENTARIO: 'inventario',
   COBRANZA: 'cobranza',
   FALLAS: 'fallas',
+  ENCUESTAS: 'encuestas_v3',
   RECLAMOS: 'reclamos_crm',
   LIMPIEZA: 'limpieza_turno',
   CIERRES: 'cierres_caja',
+  CONFIG_SISTEMA: 'config_sistema',
 };
 
 function loadLS(key, fallback) {
@@ -113,15 +118,42 @@ function playBellTone() {
 }
 
 function toArray(val) {
-  if (!val) return null;
+  if (!val) return [];
   if (Array.isArray(val)) return val.filter(Boolean);
   if (typeof val === 'object') return Object.values(val).filter(Boolean);
-  return null;
+  return [];
+}
+
+function mergeConfig(remote) {
+  if (!remote || typeof remote !== 'object') return { ...DEFAULT_CONFIG_SISTEMA };
+  const baseUsers = ROLES_DEMO.map((defRole) => {
+    const found = (toArray(remote.usuarios) || []).find((u) => u.id === defRole.id);
+    if (!found) return { ...defRole };
+    return {
+      ...defRole,
+      nombre: found.nombre || defRole.nombre,
+      clave: found.clave || defRole.clave,
+    };
+  });
+  const remoteDrivers = toArray(remote.motoristas);
+  return {
+    capacidadDiaria: Number(remote.capacidadDiaria || DEFAULT_CONFIG_SISTEMA.capacidadDiaria),
+    accesoRapidoDemo:
+      remote.accesoRapidoDemo !== undefined
+        ? Boolean(remote.accesoRapidoDemo)
+        : DEFAULT_CONFIG_SISTEMA.accesoRapidoDemo,
+    modoSistema: remote.modoSistema === 'simulacion' ? 'simulacion' : 'empresa',
+    motoristas: remoteDrivers.length ? remoteDrivers : [...DEFAULT_CONFIG_SISTEMA.motoristas],
+    usuarios: baseUsers,
+  };
 }
 
 export default function App() {
-  const [activeRole, setActiveRole] = useState(ROLES_DEMO[0]);
-  const [activeTab, setActiveTab] = useState(ROLES_DEMO[0].defaultTab);
+  const [configSistema, setConfigSistema] = useState(() =>
+    mergeConfig(loadLS(LS_KEYS.CONFIG_SISTEMA, DEFAULT_CONFIG_SISTEMA))
+  );
+  const [activeRoleId, setActiveRoleId] = useState('gerencia');
+  const [activeTab, setActiveTab] = useState('resumen');
   const [showRoleModal, setShowRoleModal] = useState(false);
   const [loginUser, setLoginUser] = useState('');
   const [loginPass, setLoginPass] = useState('');
@@ -148,20 +180,18 @@ export default function App() {
   const [lastSyncTime, setLastSyncTime] = useState('');
   const [sonidoActivo, setSonidoActivo] = useState(true);
 
-  // Core operational states (cached locally + 100% synced in Firebase!)
+  // Operational states start BLANK by default (Modo Empresa) unless Firebase has live records
   const [catalogo, setCatalogo] = useState(() => loadLS(LS_KEYS.CATALOGO, DEFAULT_CATALOGO));
   const [pedidosOnline, setPedidosOnline] = useState(() => loadLS(LS_KEYS.ORDERS_ONLINE, []));
-  const [ordenesInternas, setOrdenesInternas] = useState(() =>
-    loadLS(LS_KEYS.ORDERS_INTERNAL, DEFAULT_ORDERS_INTERNAL)
-  );
-  const [clientes, setClientes] = useState(() => loadLS(LS_KEYS.CLIENTES, DEFAULT_CLIENTES));
+  const [ordenesInternas, setOrdenesInternas] = useState(() => loadLS(LS_KEYS.ORDERS_INTERNAL, []));
+  const [clientes, setClientes] = useState(() => loadLS(LS_KEYS.CLIENTES, []));
   const [inventario, setInventario] = useState(() =>
     loadLS(LS_KEYS.INVENTARIO, DEFAULT_INVENTARIO)
   );
-  const [cobranza, setCobranza] = useState(() => loadLS(LS_KEYS.COBRANZA, DEFAULT_COBRANZA));
-  const [fallas, setFallas] = useState(() => loadLS(LS_KEYS.FALLAS, DEFAULT_FALLAS));
-  const [encuestas, setEncuestas] = useState(() => loadLS(LS_KEYS.ENCUESTAS, DEFAULT_ENCUESTAS));
-  const [reclamos, setReclamos] = useState(() => loadLS(LS_KEYS.RECLAMOS, DEFAULT_RECLAMOS));
+  const [cobranza, setCobranza] = useState(() => loadLS(LS_KEYS.COBRANZA, []));
+  const [fallas, setFallas] = useState(() => loadLS(LS_KEYS.FALLAS, []));
+  const [encuestas, setEncuestas] = useState(() => loadLS(LS_KEYS.ENCUESTAS, []));
+  const [reclamos, setReclamos] = useState(() => loadLS(LS_KEYS.RECLAMOS, []));
   const [limpieza, setLimpieza] = useState(() =>
     loadLS(LS_KEYS.LIMPIEZA, { mesas: false, utensilios: false, horno: false })
   );
@@ -171,27 +201,19 @@ export default function App() {
   const prevOnlineCountRef = useRef(0);
   const initializedRef = useRef(false);
   const lastWriteTsRef = useRef(0);
-  const seededNodesRef = useRef({});
 
-  // Latest state refs for seeding & safe callbacks
-  const stateRef = useRef({});
-  stateRef.current = {
-    ordenesInternas,
-    clientes,
-    inventario,
-    cobranza,
-    fallas,
-    reclamos,
-    limpieza,
-    cierresCaja,
-  };
+  const activeRole = useMemo(() => {
+    const list = configSistema.usuarios || ROLES_DEMO;
+    return list.find((u) => u.id === activeRoleId) || list[0];
+  }, [configSistema.usuarios, activeRoleId]);
 
   const showToast = useCallback((msg, type = 'success') => {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 3800);
   }, []);
 
-  // Keep localStorage cache mirrored
+  // Mirror localStorage caches
+  useEffect(() => saveLS(LS_KEYS.CONFIG_SISTEMA, configSistema), [configSistema]);
   useEffect(() => saveLS(LS_KEYS.ORDERS_INTERNAL, ordenesInternas), [ordenesInternas]);
   useEffect(() => saveLS(LS_KEYS.CLIENTES, clientes), [clientes]);
   useEffect(() => saveLS(LS_KEYS.INVENTARIO, inventario), [inventario]);
@@ -221,7 +243,6 @@ export default function App() {
     } catch {}
   }, []);
 
-  // Generic helper: push any node directly to Firebase Realtime Database
   const pushFirebaseNode = useCallback(
     async (nodeName, payload) => {
       lastWriteTsRef.current = Date.now();
@@ -250,7 +271,7 @@ export default function App() {
     [fbUrl, broadcastChange]
   );
 
-  // Updaters that write BOTH local state + Firebase immediately
+  // Cloud-backed updaters
   const updateOrdenesInternas = useCallback(
     (updater) => {
       setOrdenesInternas((prev) => {
@@ -339,10 +360,9 @@ export default function App() {
     [pushFirebaseNode]
   );
 
-  // Full 100% Firebase sync (single root read = 1 fast HTTP request instead of 10!)
+  // Full 100% Firebase sync WITHOUT fake auto-seeding (respects blank Modo Empresa!)
   const syncFromFirebase = useCallback(async () => {
     if (!fbUrl) return;
-    // Skip overwriting UI if we just wrote within the last 1.8s
     const recentlyWrote = Date.now() - lastWriteTsRef.current < 1800;
 
     try {
@@ -361,8 +381,8 @@ export default function App() {
         })
       );
 
-      // 1. Online Orders (from App 1)
-      const onlineList = toArray(root.pedidos_online) || [];
+      // 1. Online Orders from App 1
+      const onlineList = toArray(root[FB_NODES.ORDERS_ONLINE]);
       onlineList.sort((a, b) => (b.creadoEn || 0) - (a.creadoEn || 0));
       const pendingCount = onlineList.filter((o) => o.estado === 'por_revisar').length;
       if (initializedRef.current && pendingCount > prevOnlineCountRef.current) {
@@ -374,87 +394,51 @@ export default function App() {
       setPedidosOnline(onlineList);
       saveLS(LS_KEYS.ORDERS_ONLINE, onlineList);
 
-      // 2. Catalog (shared with App 1)
-      const remoteCat = toArray(root.catalogo_menu_v3);
-      if (remoteCat && remoteCat.length > 0 && !recentlyWrote) {
+      if (recentlyWrote) return;
+
+      // 2. Config Sistema
+      if (root[FB_NODES.CONFIG_SISTEMA]) {
+        setConfigSistema(mergeConfig(root[FB_NODES.CONFIG_SISTEMA]));
+      }
+
+      // 3. Catalog (preserve starter menu only if Firebase catalog is completely empty)
+      const remoteCat = toArray(root[FB_NODES.CATALOGO]);
+      if (remoteCat.length > 0) {
         setCatalogo(remoteCat);
         saveLS(LS_KEYS.CATALOGO, remoteCat);
       }
 
-      // 3. Surveys (from App 1) + Auto-create CRM Reclamos for 1-3 star ratings
-      const remoteEnc = toArray(root.encuestas_v3) || [];
-      let mergedEncuestas = [];
-      setEncuestas((prev) => {
-        const byId = {};
-        [...prev, ...remoteEnc].forEach((e) => {
-          if (e && e.orderId) byId[e.orderId] = e;
-        });
-        mergedEncuestas = Object.values(byId).sort((a, b) => (b.creadoEn || 0) - (a.creadoEn || 0));
-        return mergedEncuestas;
-      });
+      // 4. Surveys from App 1 (strict mirror of Firebase — stays empty in Modo Empresa!)
+      const remoteEnc = toArray(root[FB_NODES.ENCUESTAS]);
+      remoteEnc.sort((a, b) => (b.creadoEn || 0) - (a.creadoEn || 0));
+      setEncuestas(remoteEnc);
 
-      if (recentlyWrote) return;
+      // 5. Internal operational collections (strict mirror — NO fake re-seeding!)
+      setOrdenesInternas(toArray(root[FB_NODES.ORDERS_INTERNAL]));
+      setClientes(toArray(root[FB_NODES.CLIENTES]));
+      setCobranza(toArray(root[FB_NODES.COBRANZA]));
+      setFallas(toArray(root[FB_NODES.FALLAS]));
+      setCierresCaja(toArray(root[FB_NODES.CIERRES]));
 
-      // 4. Sync or Seed all internal App 2 nodes in Firebase
-      const syncOrSeedArray = (nodeKey, remoteVal, setter, fallbackCurrent) => {
-        const arr = toArray(remoteVal);
-        if (arr !== null) {
-          setter(arr);
-        } else if (!seededNodesRef.current[nodeKey]) {
-          seededNodesRef.current[nodeKey] = true;
-          pushFirebaseNode(nodeKey, fallbackCurrent);
-        }
-      };
+      // Inventory: if node exists use it; if brand new untouched DB without config_sistema, keep starter insumos
+      if (root[FB_NODES.INVENTARIO] !== undefined) {
+        setInventario(toArray(root[FB_NODES.INVENTARIO]));
+      } else if (!root[FB_NODES.CONFIG_SISTEMA]) {
+        setInventario(DEFAULT_INVENTARIO);
+      } else {
+        setInventario([]);
+      }
 
-      syncOrSeedArray(
-        FB_NODES.ORDERS_INTERNAL,
-        root[FB_NODES.ORDERS_INTERNAL],
-        setOrdenesInternas,
-        stateRef.current.ordenesInternas
-      );
-      syncOrSeedArray(
-        FB_NODES.CLIENTES,
-        root[FB_NODES.CLIENTES],
-        setClientes,
-        stateRef.current.clientes
-      );
-      syncOrSeedArray(
-        FB_NODES.INVENTARIO,
-        root[FB_NODES.INVENTARIO],
-        setInventario,
-        stateRef.current.inventario
-      );
-      syncOrSeedArray(
-        FB_NODES.COBRANZA,
-        root[FB_NODES.COBRANZA],
-        setCobranza,
-        stateRef.current.cobranza
-      );
-      syncOrSeedArray(
-        FB_NODES.FALLAS,
-        root[FB_NODES.FALLAS],
-        setFallas,
-        stateRef.current.fallas
-      );
-      syncOrSeedArray(
-        FB_NODES.CIERRES,
-        root[FB_NODES.CIERRES],
-        setCierresCaja,
-        stateRef.current.cierresCaja
-      );
-
-      // Limpieza (object)
+      // Limpieza
       if (root[FB_NODES.LIMPIEZA] && typeof root[FB_NODES.LIMPIEZA] === 'object') {
         setLimpieza(root[FB_NODES.LIMPIEZA]);
-      } else if (!seededNodesRef.current[FB_NODES.LIMPIEZA]) {
-        seededNodesRef.current[FB_NODES.LIMPIEZA] = true;
-        pushFirebaseNode(FB_NODES.LIMPIEZA, stateRef.current.limpieza);
+      } else {
+        setLimpieza({ mesas: false, utensilios: false, horno: false });
       }
 
       // Reclamos CRM + automatic ticket generation for any 1-3 star survey
       const remoteRec = toArray(root[FB_NODES.RECLAMOS]);
-      const baseRec = remoteRec !== null ? remoteRec : stateRef.current.reclamos;
-      const existingOrderIds = new Set(baseRec.map((r) => r.orderId));
+      const existingOrderIds = new Set(remoteRec.map((r) => r.orderId));
       const newTickets = [];
 
       remoteEnc.forEach((enc) => {
@@ -467,7 +451,9 @@ export default function App() {
             estrellas: Number(enc.estrellas),
             comentario: enc.comentario || 'Calificación baja recibida desde encuesta posventa.',
             fecha: enc.fecha || new Date().toLocaleDateString('es-HN'),
-            hora: enc.hora || new Date().toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' }),
+            hora:
+              enc.hora ||
+              new Date().toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' }),
             estado: 'Pendiente',
             regalia: '',
             notasResolucion: '',
@@ -478,18 +464,15 @@ export default function App() {
       });
 
       if (newTickets.length > 0) {
-        const combined = [...newTickets, ...baseRec];
+        const combined = [...newTickets, ...remoteRec];
         setReclamos(combined);
         pushFirebaseNode(FB_NODES.RECLAMOS, combined);
         showToast(
           `Nuevo reclamo CRM automático por calificación baja (${newTickets[0].estrellas} ★)`,
           'warning'
         );
-      } else if (remoteRec !== null) {
+      } else {
         setReclamos(remoteRec);
-      } else if (!seededNodesRef.current[FB_NODES.RECLAMOS]) {
-        seededNodesRef.current[FB_NODES.RECLAMOS] = true;
-        pushFirebaseNode(FB_NODES.RECLAMOS, stateRef.current.reclamos);
       }
     } catch {
       setSyncOk(false);
@@ -524,7 +507,7 @@ export default function App() {
       broadcastChange('order_status');
       if (fbUrl) {
         try {
-          await fetch(`${fbUrl}/pedidos_online/${onlineId}.json`, {
+          await fetch(`${fbUrl}/${FB_NODES.ORDERS_ONLINE}/${onlineId}.json`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(patch),
@@ -543,7 +526,7 @@ export default function App() {
       broadcastChange('catalogo_update');
       if (fbUrl) {
         try {
-          const res = await fetch(`${fbUrl}/catalogo_menu_v3.json`, {
+          const res = await fetch(`${fbUrl}/${FB_NODES.CATALOGO}.json`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(nextCatalogo),
@@ -561,7 +544,7 @@ export default function App() {
   const nextOrderNumber = useMemo(() => {
     const maxNum = (ordenesInternas || []).reduce(
       (max, o) => Math.max(max, Number(o.numero || 100)),
-      110
+      100
     );
     return maxNum + 1;
   }, [ordenesInternas]);
@@ -583,6 +566,7 @@ export default function App() {
           : canal.includes('pedidosya')
           ? '2 semanas'
           : '1 semana';
+        const totalNum = Number(orden.total || 0);
         updateCobranza((prev) => [
           {
             id: `CXC-${Date.now()}`,
@@ -590,7 +574,9 @@ export default function App() {
             canal: orden.canal,
             telefono: orden.telefono || '',
             factura: `ORD-${orden.numero}`,
-            monto: Number(orden.total || 0),
+            monto: totalNum,
+            montoOriginal: totalNum,
+            abonos: [],
             plazo,
             fechaVencimiento: dueDate.toISOString().slice(0, 10),
             vencimiento: dueDate.toLocaleDateString('es-HN'),
@@ -603,7 +589,90 @@ export default function App() {
     [updateCobranza]
   );
 
-  // ==================== HANDLERS ====================
+  // ==================== ADMIN: SIMULATION VS BLANK MODE ====================
+  const handleSaveConfigSistema = async (nextConfig) => {
+    const merged = mergeConfig(nextConfig);
+    setConfigSistema(merged);
+    await pushFirebaseNode(FB_NODES.CONFIG_SISTEMA, merged);
+    showToast('Configuración guardada y sincronizada en Firebase');
+  };
+
+  const handleCargarSimulacion = async () => {
+    const sim = buildSimulationPayload();
+    const onlineObj = {};
+    sim.pedidosOnline.forEach((o) => {
+      onlineObj[o.id] = o;
+    });
+    const encObj = {};
+    sim.encuestas.forEach((e) => {
+      encObj[e.orderId] = e;
+    });
+
+    const nextConfig = { ...configSistema, modoSistema: 'simulacion' };
+    lastWriteTsRef.current = Date.now();
+
+    setPedidosOnline(sim.pedidosOnline);
+    saveLS(LS_KEYS.ORDERS_ONLINE, sim.pedidosOnline);
+    setOrdenesInternas(sim.ordenesInternas);
+    setClientes(sim.clientes);
+    setInventario(sim.inventario);
+    setCobranza(sim.cobranza);
+    setFallas(sim.fallas);
+    setEncuestas(sim.encuestas);
+    setReclamos(sim.reclamos);
+    setLimpieza(sim.limpieza);
+    setCierresCaja(sim.cierresCaja);
+    setConfigSistema(nextConfig);
+
+    await Promise.all([
+      pushFirebaseNode(FB_NODES.ORDERS_ONLINE, onlineObj),
+      pushFirebaseNode(FB_NODES.ORDERS_INTERNAL, sim.ordenesInternas),
+      pushFirebaseNode(FB_NODES.CLIENTES, sim.clientes),
+      pushFirebaseNode(FB_NODES.INVENTARIO, sim.inventario),
+      pushFirebaseNode(FB_NODES.COBRANZA, sim.cobranza),
+      pushFirebaseNode(FB_NODES.FALLAS, sim.fallas),
+      pushFirebaseNode(FB_NODES.ENCUESTAS, encObj),
+      pushFirebaseNode(FB_NODES.RECLAMOS, sim.reclamos),
+      pushFirebaseNode(FB_NODES.LIMPIEZA, sim.limpieza),
+      pushFirebaseNode(FB_NODES.CIERRES, sim.cierresCaja),
+      pushFirebaseNode(FB_NODES.CONFIG_SISTEMA, nextConfig),
+    ]);
+    showToast('Simulación de clase cargada en Firebase (lista para exponer)');
+  };
+
+  const handleDejarEnBlanco = async () => {
+    const nextConfig = { ...configSistema, modoSistema: 'empresa' };
+    const cleanLimpieza = { mesas: false, utensilios: false, horno: false };
+    lastWriteTsRef.current = Date.now();
+
+    setPedidosOnline([]);
+    saveLS(LS_KEYS.ORDERS_ONLINE, []);
+    setOrdenesInternas([]);
+    setClientes([]);
+    setCobranza([]);
+    setFallas([]);
+    setEncuestas([]);
+    setReclamos([]);
+    setCierresCaja([]);
+    setLimpieza(cleanLimpieza);
+    setConfigSistema(nextConfig);
+
+    await Promise.all([
+      pushFirebaseNode(FB_NODES.ORDERS_ONLINE, null),
+      pushFirebaseNode(FB_NODES.ORDERS_INTERNAL, []),
+      pushFirebaseNode(FB_NODES.CLIENTES, []),
+      pushFirebaseNode(FB_NODES.COBRANZA, []),
+      pushFirebaseNode(FB_NODES.FALLAS, []),
+      pushFirebaseNode(FB_NODES.ENCUESTAS, null),
+      pushFirebaseNode(FB_NODES.RECLAMOS, []),
+      pushFirebaseNode(FB_NODES.CIERRES, []),
+      pushFirebaseNode(FB_NODES.LIMPIEZA, cleanLimpieza),
+      pushFirebaseNode(FB_NODES.CONFIG_SISTEMA, nextConfig),
+    ]);
+    showToast('Sistema dejado en blanco en Firebase (Modo Empresa listo)');
+  };
+
+  // ==================== OPERATIONAL HANDLERS ====================
   const handleAprobarOnline = async (order, refValidada) => {
     const num = nextOrderNumber;
     const now = new Date();
@@ -699,7 +768,6 @@ export default function App() {
     updateLimpieza((prev) => ({ ...prev, [key]: val }));
   };
 
-  // BPM: Mark ready + record real cocina cycle time + auto-deduct boxes from Firebase inventory
   const handleMarcarListo = async (orden) => {
     const nowMs = Date.now();
     const tiempoCocinaMin = orden.creadoEn
@@ -744,9 +812,7 @@ export default function App() {
     if (orden.onlineId) {
       await patchOnlineOrder(orden.onlineId, { estado: 'listo' });
     }
-    showToast(
-      `Orden #${orden.numero} lista (${tiempoCocinaMin} min en cocina)${descuentoTxt}`
-    );
+    showToast(`Orden #${orden.numero} lista (${tiempoCocinaMin} min en cocina)${descuentoTxt}`);
   };
 
   const handleReportarFalla = (fallaData) => {
@@ -802,7 +868,7 @@ export default function App() {
     if (orden.onlineId) {
       await patchOnlineOrder(orden.onlineId, { estado: 'entregado' });
     }
-    showToast(`Orden #${orden.numero} entregada en mostrador (ciclo total: ${tiempoTotalMin} min)`);
+    showToast(`Orden #${orden.numero} entregada en mostrador (ciclo: ${tiempoTotalMin} min)`);
   };
 
   const handleConfirmarEntrega = async (orden, { recibioPor, efectivoCobrado }) => {
@@ -838,11 +904,33 @@ export default function App() {
     );
   };
 
+  // Clientes CRUD
   const handleAgregarCliente = (cli) => {
     updateClientes((prev) => [cli, ...prev]);
     showToast(`Cliente "${cli.nombre}" guardado en Firebase`);
   };
+  const handleEditarCliente = (cli) => {
+    updateClientes((prev) => prev.map((c) => (c.id === cli.id ? cli : c)));
+    showToast(`Cliente "${cli.nombre}" actualizado`);
+  };
+  const handleEliminarCliente = (cliId) => {
+    updateClientes((prev) => prev.filter((c) => c.id !== cliId));
+    showToast('Cliente eliminado del directorio', 'warning');
+  };
 
+  // Inventario CRUD
+  const handleAgregarInsumo = (item) => {
+    updateInventario((prev) => [item, ...prev]);
+    showToast(`Insumo "${item.nombre}" agregado al inventario`);
+  };
+  const handleEditarInsumo = (item) => {
+    updateInventario((prev) => prev.map((i) => (i.id === item.id ? item : i)));
+    showToast(`Insumo "${item.nombre}" actualizado`);
+  };
+  const handleEliminarInsumo = (itemId) => {
+    updateInventario((prev) => prev.filter((i) => i.id !== itemId));
+    showToast('Insumo eliminado del inventario', 'warning');
+  };
   const handleEntradaInsumo = (item, { cantidad, buenEstado, motivoRechazo }) => {
     if (buenEstado) {
       updateInventario((prev) =>
@@ -860,7 +948,6 @@ export default function App() {
       });
     }
   };
-
   const handleSalidaInsumo = (item) => {
     updateInventario((prev) =>
       prev.map((i) =>
@@ -869,11 +956,52 @@ export default function App() {
     );
   };
 
+  // Cobros CRUD + Abonos parciales
+  const handleAgregarCobranza = (cxc) => {
+    updateCobranza((prev) => [cxc, ...prev]);
+    showToast(`Cuenta de ${cxc.cliente} registrada en Firebase`);
+  };
   const handleMarcarPagado = (cxcId) => {
     updateCobranza((prev) =>
-      prev.map((c) => (c.id === cxcId ? { ...c, estado: 'Pagado' } : c))
+      prev.map((c) =>
+        c.id === cxcId
+          ? {
+              ...c,
+              montoOriginal: c.montoOriginal || c.monto,
+              monto: 0,
+              estado: 'Pagado',
+            }
+          : c
+      )
     );
-    showToast('Pago / liquidación actualizado en Firebase');
+    showToast('Pago total registrado en Firebase');
+  };
+  const handleRegistrarAbono = (cxcId, { monto, referencia }) => {
+    const fechaHoy = new Date().toLocaleDateString('es-HN');
+    updateCobranza((prev) =>
+      prev.map((c) => {
+        if (c.id !== cxcId) return c;
+        const saldoNuevo = Math.max(0, +(Number(c.monto || 0) - Number(monto || 0)).toFixed(2));
+        const abonoEntry = {
+          id: `AB-${Date.now()}`,
+          fecha: fechaHoy,
+          monto: Number(monto),
+          referencia: referencia || '',
+        };
+        return {
+          ...c,
+          montoOriginal: c.montoOriginal || c.monto,
+          monto: saldoNuevo,
+          abonos: [abonoEntry, ...(c.abonos || [])],
+          estado: saldoNuevo === 0 ? 'Pagado' : c.estado,
+        };
+      })
+    );
+    showToast('Abono registrado y saldo actualizado en Firebase');
+  };
+  const handleEliminarCobranza = (cxcId) => {
+    updateCobranza((prev) => prev.filter((c) => c.id !== cxcId));
+    showToast('Registro de cobranza eliminado', 'warning');
   };
 
   const handleRegistrarCierreCaja = (cierre) => {
@@ -884,15 +1012,13 @@ export default function App() {
   const handleToggleAnticipoEvento = (orderId) => {
     updateOrdenesInternas((prev) =>
       prev.map((o) =>
-        o.id === orderId
-          ? { ...o, eventoAnticipoPagado: !o.eventoAnticipoPagado }
-          : o
+        o.id === orderId ? { ...o, eventoAnticipoPagado: !o.eventoAnticipoPagado } : o
       )
     );
     showToast('Estado de anticipo 50 % actualizado en Firebase');
   };
 
-  // CRM Reclamos handlers
+  // CRM Reclamos
   const handleActualizarReclamo = (recId, patch) => {
     updateReclamos((prev) =>
       prev.map((r) =>
@@ -902,7 +1028,9 @@ export default function App() {
               ...patch,
               atendidoPor: activeRole.puesto,
               fechaCierre:
-                patch.estado === 'Resuelto' ? new Date().toLocaleDateString('es-HN') : r.fechaCierre || '',
+                patch.estado === 'Resuelto'
+                  ? new Date().toLocaleDateString('es-HN')
+                  : r.fechaCierre || '',
             }
           : r
       )
@@ -930,9 +1058,9 @@ export default function App() {
     showToast(`Ticket CRM creado para ${cliente}`);
   };
 
-  // Role switching
+  // Role switching (uses dynamic configSistema.usuarios + accesoRapidoDemo)
   const selectRoleQuick = (role) => {
-    setActiveRole(role);
+    setActiveRoleId(role.id);
     setActiveTab(role.defaultTab);
     setShowRoleModal(false);
     setLoginError('');
@@ -942,9 +1070,10 @@ export default function App() {
   const handleLoginForm = (e) => {
     e.preventDefault();
     const u = loginUser.trim().toLowerCase();
-    const found = ROLES_DEMO.find((r) => r.usuario === u && r.clave === loginPass.trim());
+    const usersList = configSistema.usuarios || ROLES_DEMO;
+    const found = usersList.find((r) => r.usuario === u && r.clave === loginPass.trim());
     if (!found) {
-      setLoginError('Usuario o clave incorrecta (clave demo: 123)');
+      setLoginError('Usuario o contraseña incorrecta');
       return;
     }
     setLoginUser('');
@@ -977,8 +1106,12 @@ export default function App() {
     const despachoCount = ordenesInternas.filter((o) => o.estado === 'listo').length;
     const motoristaCount = ordenesInternas.filter((o) => o.estado === 'en_camino').length;
     const reclamosPend = reclamos.filter((r) => r.estado !== 'Resuelto').length;
-    const agendaCount = ordenesInternas.filter((o) => o.estado !== 'cancelado' && o.esProgramado).length;
-    const vencidasCount = cobranza.filter((c) => c.estado !== 'Pagado' && evaluarCartera(c).nivel === 'vencida').length;
+    const agendaCount = ordenesInternas.filter(
+      (o) => o.estado !== 'cancelado' && o.esProgramado
+    ).length;
+    const vencidasCount = cobranza.filter(
+      (c) => c.estado !== 'Pagado' && evaluarCartera(c).nivel === 'vencida'
+    ).length;
     return {
       resumen: reclamosPend,
       caja: onlinePending,
@@ -994,6 +1127,8 @@ export default function App() {
     () => NAV_ITEMS.filter((item) => activeRole.tabs.includes(item.id)),
     [activeRole]
   );
+
+  const esSimulacion = configSistema.modoSistema === 'simulacion';
 
   return (
     <div className="min-h-screen bg-[#F6F5F2] text-gray-900 pb-12">
@@ -1019,7 +1154,7 @@ export default function App() {
               className="w-10 h-10 rounded-full object-contain border border-stone-200 bg-white p-0.5 shrink-0"
             />
             <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <h1 className="font-black text-base text-gray-900 leading-tight truncate">
                   Sistema Arte y Pizza
                 </h1>
@@ -1032,6 +1167,15 @@ export default function App() {
                 >
                   {syncOk ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
                   {syncOk ? 'En vivo · Firebase 100%' : 'Conectando...'}
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                    esSimulacion
+                      ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                      : 'bg-stone-100 text-stone-700 border border-stone-200'
+                  }`}
+                >
+                  {esSimulacion ? 'Simulación de clase' : 'Modo Empresa'}
                 </span>
               </div>
               <p className="text-[11px] text-gray-500 truncate">
@@ -1096,7 +1240,7 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 transition ${
+                className={`px-3 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 transition ${
                   active
                     ? 'bg-[#1B4332] text-white shadow-sm'
                     : 'text-gray-700 hover:bg-stone-100'
@@ -1164,6 +1308,7 @@ export default function App() {
           <AgendaView
             ordenesInternas={ordenesInternas}
             clientes={clientes}
+            capacidadDiaria={configSistema.capacidadDiaria}
             onCrearProgramado={handleCrearOrdenManual}
             onToggleAnticipoEvento={handleToggleAnticipoEvento}
             showToast={showToast}
@@ -1193,6 +1338,7 @@ export default function App() {
         {activeTab === 'despacho' && (
           <DespachoView
             ordenesInternas={ordenesInternas}
+            motoristas={configSistema.motoristas}
             onAsignarMotorista={handleAsignarMotorista}
             onEntregarEnLocal={handleEntregarEnLocal}
           />
@@ -1210,6 +1356,8 @@ export default function App() {
             clientes={clientes}
             ordenesInternas={ordenesInternas}
             onAgregarCliente={handleAgregarCliente}
+            onEditarCliente={handleEditarCliente}
+            onEliminarCliente={handleEliminarCliente}
             showToast={showToast}
           />
         )}
@@ -1219,11 +1367,36 @@ export default function App() {
             inventario={inventario}
             onEntradaInsumo={handleEntradaInsumo}
             onSalidaInsumo={handleSalidaInsumo}
+            onAgregarInsumo={handleAgregarInsumo}
+            onEditarInsumo={handleEditarInsumo}
+            onEliminarInsumo={handleEliminarInsumo}
+            showToast={showToast}
           />
         )}
 
         {activeTab === 'cobros' && (
-          <CobrosView cobranza={cobranza} onMarcarPagado={handleMarcarPagado} />
+          <CobrosView
+            cobranza={cobranza}
+            clientes={clientes}
+            onMarcarPagado={handleMarcarPagado}
+            onRegistrarAbono={handleRegistrarAbono}
+            onAgregarCobranza={handleAgregarCobranza}
+            onEliminarCobranza={handleEliminarCobranza}
+            showToast={showToast}
+          />
+        )}
+
+        {activeTab === 'historial' && <HistorialView ordenesInternas={ordenesInternas} />}
+
+        {activeTab === 'admin' && (
+          <AdminView
+            key={`${configSistema.modoSistema}_${configSistema.capacidadDiaria}_${configSistema.accesoRapidoDemo}`}
+            configSistema={configSistema}
+            onSaveConfigSistema={handleSaveConfigSistema}
+            onCargarSimulacion={handleCargarSimulacion}
+            onDejarEnBlanco={handleDejarEnBlanco}
+            showToast={showToast}
+          />
         )}
       </main>
 
@@ -1243,7 +1416,9 @@ export default function App() {
                   Cambiar usuario / puesto de trabajo
                 </h3>
                 <p className="text-xs text-gray-500">
-                  Elige un puesto en un clic para demostración en vivo o inicia con credenciales (clave: 123).
+                  {configSistema.accesoRapidoDemo
+                    ? 'Elige un puesto en un clic (Modo Demo) o inicia con usuario y contraseña.'
+                    : 'Modo seguro activado: ingresa tu usuario y contraseña para cambiar de puesto.'}
                 </p>
               </div>
               <button
@@ -1254,43 +1429,47 @@ export default function App() {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {ROLES_DEMO.map((role) => {
-                const isCurrent = activeRole.id === role.id;
-                return (
-                  <button
-                    key={role.id}
-                    type="button"
-                    onClick={() => selectRoleQuick(role)}
-                    className={`text-left p-3 rounded-xl border-2 transition ${
-                      isCurrent
-                        ? 'border-[#1B4332] bg-emerald-50/40'
-                        : 'border-stone-200 hover:border-stone-400 bg-white'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-extrabold text-gray-900">{role.badge}</span>
-                      <span className="text-[10px] font-mono text-gray-500">
-                        {role.usuario} / {role.clave}
-                      </span>
-                    </div>
-                    <div className="text-xs font-bold text-[#1B4332] mt-1">{role.puesto}</div>
-                    <div className="text-[11px] text-gray-500">{role.nombre}</div>
-                  </button>
-                );
-              })}
-            </div>
+            {configSistema.accesoRapidoDemo && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {(configSistema.usuarios || ROLES_DEMO).map((role) => {
+                  const isCurrent = activeRole.id === role.id;
+                  return (
+                    <button
+                      key={role.id}
+                      type="button"
+                      onClick={() => selectRoleQuick(role)}
+                      className={`text-left p-3 rounded-xl border-2 transition ${
+                        isCurrent
+                          ? 'border-[#1B4332] bg-emerald-50/40'
+                          : 'border-stone-200 hover:border-stone-400 bg-white'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-extrabold text-gray-900">{role.badge}</span>
+                        <span className="text-[10px] font-mono text-gray-500">
+                          {role.usuario}
+                        </span>
+                      </div>
+                      <div className="text-xs font-bold text-[#1B4332] mt-1">{role.puesto}</div>
+                      <div className="text-[11px] text-gray-500">{role.nombre}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             <form
               onSubmit={handleLoginForm}
-              className="pt-3 border-t border-stone-200 space-y-2.5 text-xs"
+              className={`${
+                configSistema.accesoRapidoDemo ? 'pt-3 border-t border-stone-200' : ''
+              } space-y-2.5 text-xs`}
             >
               <div className="font-bold text-gray-700 flex items-center gap-1.5">
                 <Lock className="w-3.5 h-3.5 text-gray-400" />
-                Ingreso manual por usuario y clave
+                Ingreso por usuario y contraseña
               </div>
               {loginError && <div className="text-red-600 font-semibold">{loginError}</div>}
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <input
                   type="text"
                   value={loginUser}
@@ -1302,7 +1481,7 @@ export default function App() {
                   type="password"
                   value={loginPass}
                   onChange={(e) => setLoginPass(e.target.value)}
-                  placeholder="Clave (123)"
+                  placeholder="Contraseña"
                   className="px-3 py-2 rounded-xl border border-stone-300"
                 />
                 <button
@@ -1337,7 +1516,7 @@ export default function App() {
               </button>
             </div>
             <p className="text-xs text-gray-600">
-              Todos los módulos de Arte y Pizza se sincronizan en tiempo real en Firebase Realtime Database (multi-dispositivo e incógnito):
+              Todos los módulos de Arte y Pizza se sincronizan en tiempo real en Firebase Realtime Database (12 nodos):
             </p>
             <div className="bg-stone-50 border border-stone-200 rounded-xl p-3 text-[11px] font-mono text-gray-700 grid grid-cols-2 gap-1">
               <span>/pedidos_online</span>
@@ -1351,6 +1530,7 @@ export default function App() {
               <span>/reclamos_crm</span>
               <span>/limpieza_turno</span>
               <span>/cierres_caja</span>
+              <span>/config_sistema</span>
             </div>
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">

@@ -36,6 +36,7 @@ import {
   imprimirTicketCliente,
   imprimirArqueoCaja,
 } from '../data/initialData';
+import ConfirmModal from './ConfirmModal';
 
 export default function CajaView({
   catalogo,
@@ -84,6 +85,7 @@ export default function CajaView({
   // Arqueo / Cierre de caja inputs
   const [efectivoContadoInput, setEfectivoContadoInput] = useState('');
   const [notasCierre, setNotasCierre] = useState('');
+  const [confirmCierre, setConfirmCierre] = useState(null);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -412,7 +414,13 @@ export default function CajaView({
       notas: notasCierre.trim(),
       creadoEn: Date.now(),
     };
-    onRegistrarCierreCaja(payload);
+    setConfirmCierre(payload);
+  };
+
+  const executeGuardarCierre = () => {
+    if (!confirmCierre) return;
+    onRegistrarCierreCaja(confirmCierre);
+    setConfirmCierre(null);
     setNotasCierre('');
     setEfectivoContadoInput('');
   };
@@ -1413,6 +1421,21 @@ export default function CajaView({
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmCierre)}
+        title="Confirmar cierre y arqueo de caja"
+        message="¿Confirmas que revisaste los montos de efectivo, transferencias y POS para registrar este cierre de turno en Firebase?"
+        detail={
+          confirmCierre
+            ? `Total facturado: ${formatL2(confirmCierre.totalVentas)} · Efectivo contado: ${formatL2(confirmCierre.efectivoContado)} · Diferencia: ${formatL2(confirmCierre.diferencia)}`
+            : ''
+        }
+        confirmText="Sí, registrar cierre"
+        variant={confirmCierre && confirmCierre.diferencia !== 0 ? 'warning' : 'primary'}
+        onConfirm={executeGuardarCierre}
+        onCancel={() => setConfirmCierre(null)}
+      />
     </div>
   );
 }

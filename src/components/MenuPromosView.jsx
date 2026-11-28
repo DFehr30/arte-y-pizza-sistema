@@ -19,6 +19,7 @@ import {
   precioConDescuento,
   precioBaseMinimo,
 } from '../data/initialData';
+import ConfirmModal from './ConfirmModal';
 
 const CATEGORIAS_EDIT = ['Promos', 'Combos', 'Pizzas clásicas', 'Especiales'];
 
@@ -34,6 +35,7 @@ export default function MenuPromosView({
   const [confirmPublish, setConfirmPublish] = useState(null); // draft waiting final publish confirmation
   const [confirmDelete, setConfirmDelete] = useState(null); // item to delete
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmClearDiscounts, setConfirmClearDiscounts] = useState(false);
   const [showLinkInput, setShowLinkInput] = useState(false);
   const [tempMenuUrl, setTempMenuUrl] = useState(menuPublicUrl || '');
 
@@ -188,6 +190,7 @@ export default function MenuPromosView({
   const handleQuitarDescuentos = () => {
     const next = catalogo.map((c) => ({ ...c, descuentoPct: 0 }));
     onSaveCatalogo(next, 'Se quitaron todos los descuentos activos');
+    setConfirmClearDiscounts(false);
   };
 
   const handleResetMenu = () => {
@@ -249,7 +252,7 @@ export default function MenuPromosView({
           </button>
           <button
             type="button"
-            onClick={handleQuitarDescuentos}
+            onClick={() => setConfirmClearDiscounts(true)}
             className="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold flex items-center gap-1.5"
           >
             <Percent className="w-3.5 h-3.5" />
@@ -868,6 +871,16 @@ export default function MenuPromosView({
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={confirmClearDiscounts}
+        title="Quitar todos los descuentos activos"
+        message="¿Seguro que deseas poner en 0 % el descuento de todos los productos del menú? El cambio se publicará al instante en la App 1."
+        confirmText="Sí, quitar descuentos"
+        variant="warning"
+        onConfirm={handleQuitarDescuentos}
+        onCancel={() => setConfirmClearDiscounts(false)}
+      />
     </div>
   );
 }

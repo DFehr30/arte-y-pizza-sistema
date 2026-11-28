@@ -16,6 +16,7 @@ export const LS_KEYS = {
   LIMPIEZA: 'arte_y_pizza_limpieza_v3',
   RECLAMOS: 'arte_y_pizza_reclamos_crm_v31',
   CIERRES: 'arte_y_pizza_cierres_caja_v32',
+  CONFIG_SISTEMA: 'arte_y_pizza_config_sistema_v40',
 };
 
 export const CHANNEL_NAME = 'arte_y_pizza_sync_v3';
@@ -65,7 +66,7 @@ export const ROLES_DEMO = [
     nombre: 'Francisco Javier Lanza',
     puesto: 'Gerente general',
     badge: 'Gerencia',
-    tabs: ['resumen', 'caja', 'agenda', 'menu_promos', 'cocina', 'despacho', 'motorista', 'clientes', 'inventario', 'cobros'],
+    tabs: ['resumen', 'caja', 'agenda', 'menu_promos', 'cocina', 'despacho', 'motorista', 'clientes', 'inventario', 'cobros', 'historial', 'admin'],
     defaultTab: 'resumen',
   },
   {
@@ -75,7 +76,7 @@ export const ROLES_DEMO = [
     nombre: 'Francisco Alejandro Lanza',
     puesto: 'Coordinador de operaciones y finanzas',
     badge: 'Operaciones',
-    tabs: ['resumen', 'caja', 'agenda', 'menu_promos', 'cocina', 'despacho', 'clientes', 'inventario', 'cobros'],
+    tabs: ['resumen', 'caja', 'agenda', 'menu_promos', 'cocina', 'despacho', 'clientes', 'inventario', 'cobros', 'historial', 'admin'],
     defaultTab: 'resumen',
   },
   {
@@ -85,7 +86,7 @@ export const ROLES_DEMO = [
     nombre: 'Sofía Hernández',
     puesto: 'Jefa de ventas (control de pedidos)',
     badge: 'Ventas / Caja',
-    tabs: ['caja', 'agenda', 'menu_promos', 'despacho', 'clientes', 'cobros'],
+    tabs: ['caja', 'agenda', 'menu_promos', 'despacho', 'clientes', 'cobros', 'historial'],
     defaultTab: 'caja',
   },
   {
@@ -959,4 +960,108 @@ export function imprimirArqueoCaja(arqueo) {
     win.document.write(html);
     win.document.close();
   }
+}
+
+export const DEFAULT_CONFIG_SISTEMA = {
+  capacidadDiaria: 200,
+  accesoRapidoDemo: true,
+  modoSistema: 'empresa', // 'empresa' | 'simulacion'
+  motoristas: [...MOTORISTAS],
+  usuarios: ROLES_DEMO.map((r) => ({ ...r })),
+};
+
+export function buildSimulationPayload() {
+  const now = Date.now();
+  const todayStr = new Date().toLocaleDateString('es-HN');
+
+  const onlineDemo = [
+    {
+      id: `WEB-${String(now).slice(-4)}`,
+      canal: 'Particular',
+      modalidadEntrega: 'domicilio',
+      esProgramado: false,
+      cliente: 'Sofía Alejandra Mejía',
+      telefono: '+504 9580-0389',
+      direccion: 'Col. Lomas del Mayab, Bloque C #18',
+      rtn: '',
+      metodoPago: 'Transferencia bancaria',
+      referenciaPago: 'BAC-DEMO-9041',
+      notas: 'Favor incluir sobres de chile y orégano',
+      items: [
+        { nombre: '2 Pizzas Personales (8")', tamano: 'Pepperoni y Margarita', cantidad: 1, precio: 233 },
+        { nombre: 'Pepperoni de la Casa', tamano: '10"', cantidad: 1, precio: 235 },
+      ],
+      subtotal: 468,
+      isv: 70.2,
+      total: 538.2,
+      estado: 'por_revisar',
+      creadoEn: now - 2 * 60 * 1000,
+      hora: new Date(now - 2 * 60 * 1000).toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' }),
+      fecha: todayStr,
+    },
+  ];
+
+  const ordenesDemo = DEFAULT_ORDERS_INTERNAL.map((o, idx) => ({
+    ...o,
+    creadoEn: now - (85 - idx * 12) * 60 * 1000,
+    fecha: todayStr,
+  }));
+
+  const cobranzaDemo = [
+    {
+      id: 'CXC-01',
+      cliente: 'Escuela Bilingüe Del Valle',
+      canal: 'Centro educativo crédito',
+      telefono: '+504 9580-0389',
+      factura: 'FAC-001-0452',
+      monto: 6238.75,
+      montoOriginal: 6238.75,
+      abonos: [],
+      plazo: '1 semana',
+      fechaVencimiento: new Date(now - 5 * 86400000).toISOString().slice(0, 10),
+      vencimiento: new Date(now - 5 * 86400000).toLocaleDateString('es-HN'),
+      estado: 'Pendiente',
+    },
+    {
+      id: 'CXC-02',
+      cliente: 'Estaciones Uno / Tiendas Pronto',
+      canal: 'Mayorista',
+      telefono: '+504 2239-8800',
+      factura: 'FAC-001-0439',
+      monto: 48500.0,
+      montoOriginal: 48500.0,
+      abonos: [],
+      plazo: '2 a 6 semanas',
+      fechaVencimiento: new Date(now + 2 * 86400000).toISOString().slice(0, 10),
+      vencimiento: new Date(now + 2 * 86400000).toLocaleDateString('es-HN'),
+      estado: 'Pendiente',
+    },
+    {
+      id: 'CXC-03',
+      cliente: 'Liquidación PedidosYa (Quincena)',
+      canal: 'PedidosYa',
+      telefono: '+504 9580-0389',
+      factura: 'LIQ-PY-11',
+      monto: 9420.5,
+      montoOriginal: 9420.5,
+      abonos: [],
+      plazo: '2 semanas',
+      fechaVencimiento: new Date(now + 8 * 86400000).toISOString().slice(0, 10),
+      vencimiento: new Date(now + 8 * 86400000).toLocaleDateString('es-HN'),
+      estado: 'Por liquidar',
+    },
+  ];
+
+  return {
+    pedidosOnline: onlineDemo,
+    ordenesInternas: ordenesDemo,
+    clientes: DEFAULT_CLIENTES.map((c) => ({ ...c })),
+    inventario: DEFAULT_INVENTARIO.map((i) => ({ ...i })),
+    cobranza: cobranzaDemo,
+    fallas: DEFAULT_FALLAS.map((f) => ({ ...f, fecha: todayStr })),
+    encuestas: DEFAULT_ENCUESTAS.map((e) => ({ ...e, fecha: todayStr })),
+    reclamos: DEFAULT_RECLAMOS.map((r) => ({ ...r, fecha: todayStr })),
+    limpieza: { mesas: true, utensilios: true, horno: true },
+    cierresCaja: [],
+  };
 }

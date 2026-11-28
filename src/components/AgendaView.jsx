@@ -45,10 +45,12 @@ function toIsoDate(year, monthIdx, day) {
 export default function AgendaView({
   ordenesInternas,
   clientes,
+  capacidadDiaria,
   onCrearProgramado,
   onToggleAnticipoEvento,
   showToast,
 }) {
+  const capDiaria = Number(capacidadDiaria || CAPACIDAD_DIARIA_PIZZAS);
   const todayIso = new Date().toISOString().slice(0, 10);
   const nowDate = new Date();
   const [viewYear, setViewYear] = useState(nowDate.getFullYear());
@@ -114,7 +116,7 @@ export default function AgendaView({
 
   const diasSaturados = useMemo(
     () =>
-      Object.entries(porFecha).filter(([, info]) => info.unidades >= CAPACIDAD_DIARIA_PIZZAS),
+      Object.entries(porFecha).filter(([, info]) => info.unidades >= capDiaria),
     [porFecha]
   );
 
@@ -230,7 +232,7 @@ export default function AgendaView({
             </h2>
           </div>
           <p className="text-xs text-gray-500 mt-0.5">
-            Evita sobreventas revisando cuántas pizzas/cajas están comprometidas cada día (capacidad de referencia: {CAPACIDAD_DIARIA_PIZZAS} unidades/día).
+            Evita sobreventas revisando cuántas pizzas/cajas están comprometidas cada día (capacidad de referencia: {capDiaria} unidades/día).
           </p>
         </div>
 
@@ -238,7 +240,7 @@ export default function AgendaView({
           {diasSaturados.length > 0 && (
             <span className="px-3 py-1.5 rounded-full bg-red-100 text-red-800 text-xs font-extrabold flex items-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5" />
-              {diasSaturados.length} día(s) al límite ({CAPACIDAD_DIARIA_PIZZAS}+ u.)
+              {diasSaturados.length} día(s) al límite ({capDiaria}+ u.)
             </span>
           )}
           <button
@@ -311,7 +313,7 @@ export default function AgendaView({
               const isToday = iso === todayIso;
               const isSelected = selectedDate === iso;
               const unidades = info?.unidades || 0;
-              const saturado = unidades >= CAPACIDAD_DIARIA_PIZZAS;
+              const saturado = unidades >= capDiaria;
               const cargaMedia = unidades >= 120 && !saturado;
 
               return (
@@ -373,7 +375,7 @@ export default function AgendaView({
               <span className="w-2.5 h-2.5 rounded-full bg-amber-400" /> Carga alta (120–199 u.)
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-red-600" /> Capacidad al límite (≥{CAPACIDAD_DIARIA_PIZZAS} u.)
+              <span className="w-2.5 h-2.5 rounded-full bg-red-600" /> Capacidad al límite (≥{capDiaria} u.)
             </span>
             <span className="flex items-center gap-1.5">
               <PartyPopper className="w-3.5 h-3.5 text-purple-700" /> Evento en vivo
@@ -411,30 +413,30 @@ export default function AgendaView({
           {selectedDate && (
             <div
               className={`p-3 rounded-xl border text-xs space-y-1.5 ${
-                selectedUnits >= CAPACIDAD_DIARIA_PIZZAS
+                selectedUnits >= capDiaria
                   ? 'bg-red-50 border-red-300 text-red-900'
                   : 'bg-stone-50 border-stone-200 text-gray-800'
               }`}
             >
               <div className="flex justify-between font-extrabold">
-                <span>Carga del día: {selectedUnits} / {CAPACIDAD_DIARIA_PIZZAS} unidades</span>
-                <span>{Math.min(100, Math.round((selectedUnits / CAPACIDAD_DIARIA_PIZZAS) * 100))}%</span>
+                <span>Carga del día: {selectedUnits} / {capDiaria} unidades</span>
+                <span>{Math.min(100, Math.round((selectedUnits / capDiaria) * 100))}%</span>
               </div>
               <div className="h-2.5 w-full bg-white rounded-full overflow-hidden border border-stone-200">
                 <div
                   className={`h-full rounded-full transition-all ${
-                    selectedUnits >= CAPACIDAD_DIARIA_PIZZAS
+                    selectedUnits >= capDiaria
                       ? 'bg-red-600'
                       : selectedUnits >= 120
                       ? 'bg-amber-400'
                       : 'bg-[#1B4332]'
                   }`}
                   style={{
-                    width: `${Math.min(100, Math.round((selectedUnits / CAPACIDAD_DIARIA_PIZZAS) * 100))}%`,
+                    width: `${Math.min(100, Math.round((selectedUnits / capDiaria) * 100))}%`,
                   }}
                 />
               </div>
-              {selectedUnits >= CAPACIDAD_DIARIA_PIZZAS && (
+              {selectedUnits >= capDiaria && (
                 <div className="text-[11px] font-bold flex items-center gap-1 text-red-800">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                   Alerta de sobreventa: coordinar con Gerencia antes de aceptar más lotes hoy.

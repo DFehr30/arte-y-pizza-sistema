@@ -15,9 +15,11 @@ import { MOTORISTAS, formatL2, imprimirTicketCliente } from '../data/initialData
 
 export function DespachoView({
   ordenesInternas,
+  motoristas,
   onAsignarMotorista,
   onEntregarEnLocal,
 }) {
+  const listaMotoristas = motoristas && motoristas.length ? motoristas : MOTORISTAS;
   const [driverSel, setDriverSel] = useState({});
 
   const listas = useMemo(
@@ -32,10 +34,10 @@ export function DespachoView({
 
   const defaultDriverFor = (orden) => {
     const canal = (orden.canal || '').toLowerCase();
-    if (canal.includes('centro educativo')) return MOTORISTAS[2];
-    if (canal.includes('mayorista')) return MOTORISTAS[3];
-    if (canal.includes('pedidosya')) return MOTORISTAS[4];
-    return MOTORISTAS[0];
+    if (canal.includes('centro educativo')) return listaMotoristas[2] || listaMotoristas[0];
+    if (canal.includes('mayorista')) return listaMotoristas[3] || listaMotoristas[0];
+    if (canal.includes('pedidosya')) return listaMotoristas[4] || listaMotoristas[0];
+    return listaMotoristas[0];
   };
 
   return (
@@ -140,7 +142,7 @@ export function DespachoView({
                         }
                         className="w-full px-3 py-2 text-xs rounded-xl border border-stone-300 bg-white font-semibold"
                       >
-                        {MOTORISTAS.map((m) => (
+                        {listaMotoristas.map((m) => (
                           <option key={m} value={m}>
                             {m}
                           </option>
