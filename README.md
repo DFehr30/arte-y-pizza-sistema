@@ -1,6 +1,6 @@
-# Sistema de Arte y Pizza (App 2)
+# Sistema de Arte y Pizza (App 2 · v2)
 
-Sistema operativo interno de **Arte y Pizza** con acceso por usuario y contraseña según puesto, 8 secciones conectadas (Resumen, Caja, Pantalla de cocina, Despacho, Motorista, Clientes, Inventario y Cobros y Créditos) y conexión en tiempo real con la App 1 (Menú de Pedidos).
+Sistema operativo interno de **Arte y Pizza** con acceso por usuario y contraseña, 9 secciones conectadas (incluyendo **Menú y Promociones** sincronizado en vivo con la App 1), controles de calidad en vivo y descarga de reporte diario para Excel.
 
 ## Accesos de prueba
 - **Gerente general:** `gerencia` / `arte2026`
@@ -9,9 +9,10 @@ Sistema operativo interno de **Arte y Pizza** con acceso por usuario y contrase�
 - **Jefe de cocina:** `cocina` / `cocina2026`
 - **Repartidor a domicilio:** `motorista` / `ruta2026`
 
-## Cómo publicar en GitHub + Vercel
-1. Crea un repositorio en GitHub llamado `arte-y-pizza-sistema`.
-2. Sube todos los archivos de esta carpeta al repositorio.
-3. Entra a [vercel.com](https://vercel.com), haz clic en **Add New → Project** e importa `arte-y-pizza-sistema`.
-4. Haz clic en **Deploy** (Vercel detecta Vite automáticamente).
-5. Inicia sesión como `gerencia` y configura tu enlace de Firebase y el enlace de la App 1 dentro del botón **QR y Conexión en vivo**.
+## Contacto oficial configurado
+- Teléfono / WhatsApp: `+504 9580-0389`
+
+## Cómo publicar o actualizar en GitHub + Vercel
+1. Entra a tu repositorio `arte-y-pizza-sistema` en GitHub.
+2. Sube todos los archivos de esta carpeta (incluyendo `public/logo-arte-y-pizza.jpg` y `src/App.jsx`).
+3. Vercel actualizará tu enlace automáticamente en menos de un minuto.

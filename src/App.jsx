@@ -29,7 +29,6 @@ import {
   Check,
   Wifi,
   WifiOff,
-  Pizza,
   ChevronDown,
   ChevronUp,
   Menu,
@@ -37,12 +36,21 @@ import {
   ClipboardList,
   ShoppingBag,
   Sparkles,
-  DollarSign,
-  Calendar,
+  Tag,
+  Download,
+  Flag,
+  CheckSquare,
+  Square,
+  Edit3,
+  Star,
 } from 'lucide-react';
+
+const WHATSAPP_EMPRESA = '50495800389';
+const TELEFONO_EMPRESA = '+504 9580-0389';
 
 const LS_STATE_KEY = 'arte_y_pizza_sistema_estado_v2';
 const LS_ONLINE_KEY = 'arte_y_pizza_pedidos_online_v2';
+const LS_CATALOGO_KEY = 'arte_y_pizza_catalogo_v2';
 const LS_SESSION_KEY = 'arte_y_pizza_sesion_v1';
 const LS_FB_KEY = 'arte_y_pizza_firebase_url';
 const LS_APP1_KEY = 'arte_y_pizza_app1_url';
@@ -60,6 +68,7 @@ const USUARIOS = [
       'cocina',
       'despacho',
       'motorista',
+      'menu_promos',
       'clientes',
       'inventario',
       'cobros',
@@ -79,7 +88,7 @@ const USUARIOS = [
     clave: 'ventas2026',
     nombre: 'Valeria Reyes',
     puesto: 'Jefa de ventas (control de pedidos)',
-    permisos: ['resumen', 'caja', 'despacho', 'clientes'],
+    permisos: ['resumen', 'caja', 'despacho', 'menu_promos', 'clientes'],
     esGerencia: false,
   },
   {
@@ -100,13 +109,130 @@ const USUARIOS = [
   },
 ];
 
-const MENU_PIZZAS = [
-  { id: 'margarita', nombre: 'Margarita Artesanal', precios: { '8"': 145, '10"': 210, '12"': 285 } },
-  { id: 'pepperoni', nombre: 'Pepperoni de la Casa', precios: { '8"': 165, '10"': 235, '12"': 315 } },
-  { id: 'suprema', nombre: 'Suprema Arte y Pizza', precios: { '8"': 185, '10"': 265, '12"': 350 } },
-  { id: 'pollo_hongos', nombre: 'Pollo y Hongos', precios: { '8"': 175, '10"': 250, '12"': 330 } },
-  { id: 'cuatro_quesos', nombre: 'Cuatro Quesos', precios: { '8"': 170, '10"': 245, '12"': 325 } },
-  { id: 'saludable', nombre: 'Especial Saludable', precios: { '8"': 155, '10"': 220, '12"': 295 } },
+const DEFAULT_CATALOGO = [
+  {
+    id: 'combo_duo',
+    nombre: '2 Pizzas Personales (8")',
+    descripcion: 'Dos pizzas artesanales de 8" recién horneadas con masa fermentada 48 h. Ideales para compartir.',
+    categoria: 'Promos',
+    imagen: 'https://images.unsplash.com/photo-1604382354936-07c5d9983bd3?auto=format&fit=crop&w=640&q=80',
+    rating: 4.9,
+    resenas: 142,
+    masVendido: true,
+    descuentoPct: 25,
+    disponible: true,
+    esCombo: true,
+    precios: { Único: 310 },
+    especialidades: [
+      'Pepperoni y Margarita',
+      'Doble Pepperoni',
+      'Jamón y Pollo con Hongos',
+      'Especial Saludable y Margarita',
+    ],
+  },
+  {
+    id: 'combo_familiar',
+    nombre: 'Combo Familiar Arte y Pizza',
+    descripcion: '1 Pizza Familiar (12") + 1 Pizza Personal (8") + bebida familiar de 2 litros.',
+    categoria: 'Combos',
+    imagen: 'https://images.unsplash.com/photo-1590947132387-155cc02f3212?auto=format&fit=crop&w=640&q=80',
+    rating: 4.8,
+    resenas: 96,
+    masVendido: true,
+    descuentoPct: 20,
+    disponible: true,
+    esCombo: true,
+    precios: { Único: 450 },
+    especialidades: [
+      'Suprema (12") + Margarita (8")',
+      'Pepperoni (12") + Cuatro Quesos (8")',
+      'Pollo y Hongos (12") + Pepperoni (8")',
+    ],
+  },
+  {
+    id: 'pepperoni',
+    nombre: 'Pepperoni de la Casa',
+    descripcion: 'Generosa capa de pepperoni dorado sobre mozzarella fundida, salsa natural y borde crujiente.',
+    categoria: 'Pizzas clásicas',
+    imagen: 'https://images.unsplash.com/photo-1628840042765-356cda07504e?auto=format&fit=crop&w=640&q=80',
+    rating: 4.9,
+    resenas: 215,
+    masVendido: true,
+    descuentoPct: 0,
+    disponible: true,
+    esCombo: false,
+    precios: { '8"': 165, '10"': 235, '12"': 315 },
+  },
+  {
+    id: 'margarita',
+    nombre: 'Margarita Artesanal',
+    descripcion: 'Masa fermentada 48 horas, salsa de tomate natural, mozzarella fresca y hojas de albahaca.',
+    categoria: 'Pizzas clásicas',
+    imagen: 'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&w=640&q=80',
+    rating: 4.7,
+    resenas: 88,
+    masVendido: false,
+    descuentoPct: 15,
+    disponible: true,
+    esCombo: false,
+    precios: { '8"': 145, '10"': 210, '12"': 285 },
+  },
+  {
+    id: 'suprema',
+    nombre: 'Suprema Arte y Pizza',
+    descripcion: 'Pepperoni, jamón, carne sazonada, chile dulce, cebolla y hongos frescos sobre mozzarella.',
+    categoria: 'Especiales',
+    imagen: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=640&q=80',
+    rating: 4.8,
+    resenas: 134,
+    masVendido: true,
+    descuentoPct: 0,
+    disponible: true,
+    esCombo: false,
+    precios: { '8"': 185, '10"': 265, '12"': 350 },
+  },
+  {
+    id: 'pollo_hongos',
+    nombre: 'Pollo y Hongos',
+    descripcion: 'Pechuga de pollo horneada, hongos laminados, queso mozzarella y un toque de orégano.',
+    categoria: 'Especiales',
+    imagen: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=640&q=80',
+    rating: 4.7,
+    resenas: 64,
+    masVendido: false,
+    descuentoPct: 10,
+    disponible: true,
+    esCombo: false,
+    precios: { '8"': 175, '10"': 250, '12"': 330 },
+  },
+  {
+    id: 'cuatro_quesos',
+    nombre: 'Cuatro Quesos',
+    descripcion: 'Mezcla cremosa de mozzarella, parmesano, provolone y queso cheddar suave.',
+    categoria: 'Especiales',
+    imagen: 'https://images.unsplash.com/photo-1573821663912-569905455b1c?auto=format&fit=crop&w=640&q=80',
+    rating: 4.6,
+    resenas: 53,
+    masVendido: false,
+    descuentoPct: 0,
+    disponible: true,
+    esCombo: false,
+    precios: { '8"': 170, '10"': 245, '12"': 325 },
+  },
+  {
+    id: 'saludable',
+    nombre: 'Especial Saludable',
+    descripcion: 'Receta ligera baja en grasa y sal con vegetales frescos y mozzarella seleccionada.',
+    categoria: 'Pizzas clásicas',
+    imagen: 'https://images.unsplash.com/photo-1593560708920-61dd98c46a4e?auto=format&fit=crop&w=640&q=80',
+    rating: 4.8,
+    resenas: 71,
+    masVendido: false,
+    descuentoPct: 0,
+    disponible: true,
+    esCombo: false,
+    precios: { '8"': 155, '10"': 220, '12"': 295 },
+  },
 ];
 
 const REPARTIDORES = [
@@ -125,32 +251,59 @@ const CANALES = [
   'Evento en vivo',
 ];
 
+const CAUSAS_FALLA_COCINA = [
+  'Masa rota / descartada',
+  'Pizza sobrecocida / reproceso',
+  'Faltó ingrediente',
+];
+
+function precioConDescuento(precioBase, descuentoPct) {
+  const pct = Math.min(80, Math.max(0, Number(descuentoPct) || 0));
+  if (!pct) return Number(precioBase || 0);
+  return Math.round(Number(precioBase || 0) * (1 - pct / 100));
+}
+
 function createInitialState() {
   const now = Date.now();
   return {
     updatedAt: now,
     nextOrderNum: 109,
     masaDisponible: 64,
-    lotesMasa: [
-      { id: 'M-401', fechaAmasado: 'Hace 48 h', porciones: 40, estado: 'Lista para usar (PEPS)' },
-      { id: 'M-402', fechaAmasado: 'Hace 24 h', porciones: 50, estado: 'En reposo (lista mañana)' },
+    limpiezaCocina: {
+      mesas: false,
+      utensilios: false,
+      horno: false,
+      verificadoPor: '',
+      hora: '',
+    },
+    fallasCocina: [
+      {
+        id: 'FAL-01',
+        orderId: 105,
+        causa: 'Masa rota / descartada',
+        nota: 'Se reemplazó base antes de armar',
+        registradoPor: 'Marco Antonio Cruz',
+        hora: '11:20 AM',
+      },
     ],
+    correccionesConteo: 0,
     pedidos: [
       {
         id: 105,
         cliente: 'María José Pineda',
-        telefono: '+504 9812-4410',
+        telefono: TELEFONO_EMPRESA,
         direccion: 'Col. Lomas del Guijarro, Casa 14',
         canal: 'Particular',
         metodoPago: 'Transferencia bancaria',
         esCredito: false,
+        aprobadoPrimera: true,
         items: [
           { nombre: 'Pepperoni de la Casa', tamano: '12"', cantidad: 1, precio: 315 },
-          { nombre: 'Margarita Artesanal', tamano: '10"', cantidad: 1, precio: 210 },
+          { nombre: 'Margarita Artesanal', tamano: '10"', cantidad: 1, precio: 179 },
         ],
-        subtotal: 525,
-        isv: 78.75,
-        total: 603.75,
+        subtotal: 494,
+        isv: 74.1,
+        total: 568.1,
         estado: 'entregado',
         motorista: 'Carlos Hernández (Moto 1)',
         hora: '11:15 AM',
@@ -160,11 +313,13 @@ function createInitialState() {
       {
         id: 106,
         cliente: 'Escuela Bilingüe Del Valle',
-        telefono: '+504 2235-8800',
+        telefono: TELEFONO_EMPRESA,
         direccion: 'Col. Florencia Norte, Portón 2',
         canal: 'Escuela crédito',
         metodoPago: 'Crédito (1 semana)',
         esCredito: true,
+        aprobadoPrimera: true,
+        notas: 'Empaque individual pieza por pieza',
         items: [{ nombre: 'Especial Saludable', tamano: '8"', cantidad: 30, precio: 155 }],
         subtotal: 4650,
         isv: 697.5,
@@ -178,11 +333,12 @@ function createInitialState() {
       {
         id: 107,
         cliente: 'Pedido PedidosYa #8841',
-        telefono: '+504 9754-3012',
+        telefono: TELEFONO_EMPRESA,
         direccion: 'Col. Tepeyac, Edificio Plaza',
         canal: 'PedidosYa',
-        metodoPago: 'Pago en plataforma (2 sem)',
+        metodoPago: 'Pago en plataforma (2 sem — sin POS)',
         esCredito: true,
+        aprobadoPrimera: true,
         items: [{ nombre: 'Suprema Arte y Pizza', tamano: '10"', cantidad: 2, precio: 265 }],
         subtotal: 530,
         isv: 79.5,
@@ -196,18 +352,19 @@ function createInitialState() {
       {
         id: 108,
         cliente: 'Roberto Cáceres',
-        telefono: '+504 9941-2209',
+        telefono: TELEFONO_EMPRESA,
         direccion: 'Res. Las Uvas, Bloque C',
         canal: 'Particular',
         metodoPago: 'Efectivo',
         esCredito: false,
+        aprobadoPrimera: true,
         items: [
           { nombre: 'Cuatro Quesos', tamano: '10"', cantidad: 1, precio: 245 },
-          { nombre: 'Pollo y Hongos', tamano: '10"', cantidad: 1, precio: 250 },
+          { nombre: 'Pollo y Hongos', tamano: '10"', cantidad: 1, precio: 225 },
         ],
-        subtotal: 495,
-        isv: 74.25,
-        total: 569.25,
+        subtotal: 470,
+        isv: 70.5,
+        total: 540.5,
         estado: 'en_cocina',
         motorista: '',
         hora: '12:18 PM',
@@ -220,7 +377,7 @@ function createInitialState() {
         id: 'CL-01',
         nombre: 'Distribuidora Nacional Express',
         tipo: 'Mayorista',
-        telefono: '+504 9910-5500',
+        telefono: TELEFONO_EMPRESA,
         direccion: 'Bodega Central, salida a SPS (50 puntos)',
         rtn: '08019015442108',
         condicionPago: 'Crédito (2-6 semanas)',
@@ -230,27 +387,27 @@ function createInitialState() {
         id: 'CL-02',
         nombre: 'Escuela Bilingüe Del Valle',
         tipo: 'Escuela crédito',
-        telefono: '+504 2235-8800',
+        telefono: TELEFONO_EMPRESA,
         direccion: 'Col. Florencia Norte, Portón 2',
         rtn: '08019008112233',
         condicionPago: 'Crédito (1 semana)',
-        notas: ['Pizzas saludables empacadas por pieza individual para los niños.'],
+        notas: ['Pizzas saludables empacadas individualmente pieza por pieza.'],
       },
       {
         id: 'CL-03',
         nombre: 'Instituto San Ángel',
         tipo: 'Escuela contado',
-        telefono: '+504 2231-9045',
+        telefono: TELEFONO_EMPRESA,
         direccion: 'Blvd. Morazán, contiguo a parqueo sur',
         rtn: '08019011998877',
-        condicionPago: 'Contado (Transferencia)',
-        notas: ['Pide los viernes de actividades escolares.'],
+        condicionPago: 'Transferencia bancaria',
+        notas: ['Pide los viernes de actividades escolares. Empaque individual.'],
       },
       {
         id: 'CL-04',
         nombre: 'Hotel Plaza Colonial Comayagua',
         tipo: 'Mayorista',
-        telefono: '+504 9765-4321',
+        telefono: TELEFONO_EMPRESA,
         direccion: 'Centro Histórico, Comayagua',
         rtn: '03019014778899',
         condicionPago: 'Crédito (2-6 semanas)',
@@ -260,7 +417,7 @@ function createInitialState() {
         id: 'CL-05',
         nombre: 'Eventos Elegantes HN (Boda Familia Soto)',
         tipo: 'Evento en vivo',
-        telefono: '+504 9882-6611',
+        telefono: TELEFONO_EMPRESA,
         direccion: 'Hacienda El Trapiche, Tegucigalpa',
         rtn: '',
         condicionPago: 'Anticipo 50% + Saldo',
@@ -270,20 +427,20 @@ function createInitialState() {
         id: 'CL-06',
         nombre: 'Plataforma PedidosYa',
         tipo: 'PedidosYa',
-        telefono: '+504 2200-0000',
+        telefono: TELEFONO_EMPRESA,
         direccion: 'Recolección en cocina por repartidor app',
         rtn: '08019020123456',
-        condicionPago: 'Liquidación cada 2 semanas',
+        condicionPago: 'Pago en plataforma (2 sem — sin POS)',
         notas: ['No cobrar con terminal POS en local.'],
       },
       {
         id: 'CL-07',
         nombre: 'María José Pineda',
         tipo: 'Particular',
-        telefono: '+504 9812-4410',
+        telefono: TELEFONO_EMPRESA,
         direccion: 'Col. Lomas del Guijarro, Casa 14',
         rtn: '',
-        condicionPago: 'Contado',
+        condicionPago: 'Efectivo',
         notas: ['Cliente frecuente de fines de semana. Le gusta bien dorada.'],
       },
     ],
@@ -305,7 +462,7 @@ function createInitialState() {
         factura: '000-001-01-000481',
         cliente: 'Distribuidora Nacional Express',
         tipo: 'Mayorista (2-6 sem)',
-        telefono: '50499105500',
+        telefono: WHATSAPP_EMPRESA,
         montoTotal: 48500,
         montoPagado: 0,
         vencimiento: '2026-11-15',
@@ -317,7 +474,7 @@ function createInitialState() {
         factura: '000-001-01-000492',
         cliente: 'Escuela Bilingüe Del Valle',
         tipo: 'Escuela crédito (1 sem)',
-        telefono: '50422358800',
+        telefono: WHATSAPP_EMPRESA,
         montoTotal: 5347.5,
         montoPagado: 0,
         vencimiento: '2026-11-30',
@@ -329,7 +486,7 @@ function createInitialState() {
         factura: 'LIQ-PY-2026-11',
         cliente: 'Plataforma PedidosYa',
         tipo: 'PedidosYa (2 sem)',
-        telefono: '50422000000',
+        telefono: WHATSAPP_EMPRESA,
         montoTotal: 8420,
         montoPagado: 0,
         vencimiento: '2026-12-04',
@@ -341,7 +498,7 @@ function createInitialState() {
         factura: '000-001-01-000488',
         cliente: 'Hotel Plaza Colonial Comayagua',
         tipo: 'Mayorista (2-6 sem)',
-        telefono: '50497654321',
+        telefono: WHATSAPP_EMPRESA,
         montoTotal: 16200,
         montoPagado: 6200,
         vencimiento: '2026-11-22',
@@ -353,7 +510,7 @@ function createInitialState() {
         factura: '000-001-01-000475',
         cliente: 'Eventos Elegantes HN (Saldo Boda)',
         tipo: 'Evento en vivo',
-        telefono: '50498826611',
+        telefono: WHATSAPP_EMPRESA,
         montoTotal: 14500,
         montoPagado: 14500,
         vencimiento: '2026-11-24',
@@ -370,19 +527,19 @@ function createDemoOnlineOrder() {
     tipoSolicitud: 'normal',
     canal: 'Particular',
     cliente: 'Sofía Alejandra Matamoros',
-    telefono: '+504 9933-7744',
+    telefono: TELEFONO_EMPRESA,
     direccion: 'Col. Miramontes, 3ra calle, Casa 22',
     rtn: '',
     metodoPago: 'Transferencia bancaria',
-    referenciaPago: 'BAC-884129',
+    referenciaPago: '', // Vacío a propósito para demostrar alerta amarilla de transferencia en clase
     notas: 'Sin cebolla por favor',
     items: [
-      { nombre: 'Pepperoni de la Casa', tamano: '12"', cantidad: 1, precio: 315 },
-      { nombre: 'Margarita Artesanal', tamano: '10"', cantidad: 1, precio: 210 },
+      { nombre: '2 Pizzas Personales (8")', tamano: 'Pepperoni y Margarita', cantidad: 1, precio: 233 },
+      { nombre: 'Pepperoni de la Casa', tamano: '10"', cantidad: 1, precio: 235 },
     ],
-    subtotal: 525,
-    isv: 78.75,
-    total: 603.75,
+    subtotal: 468,
+    isv: 70.2,
+    total: 538.2,
     estado: 'por_revisar',
     hora: '12:22 PM',
     fecha: 'Hoy',
@@ -410,8 +567,7 @@ export default function App() {
   // Auth session
   const [sesion, setSesion] = useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(LS_SESSION_KEY) || 'null');
-      return saved || null;
+      return JSON.parse(localStorage.getItem(LS_SESSION_KEY) || 'null');
     } catch {
       return null;
     }
@@ -422,17 +578,33 @@ export default function App() {
   const [loginError, setLoginError] = useState('');
   const [showDemoCreds, setShowDemoCreds] = useState(false);
 
-  // Navigation & mobile sidebar
   const [section, setSection] = useState('resumen');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Core state
+  // Core internal state
   const [state, setState] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(LS_STATE_KEY) || 'null');
-      if (saved && saved.pedidos && saved.inventario) return saved;
+      if (saved && saved.pedidos && saved.inventario) {
+        return {
+          ...createInitialState(),
+          ...saved,
+          limpiezaCocina: saved.limpiezaCocina || createInitialState().limpiezaCocina,
+          fallasCocina: saved.fallasCocina || createInitialState().fallasCocina,
+          correccionesConteo: saved.correccionesConteo ?? 0,
+        };
+      }
     } catch {}
     return createInitialState();
+  });
+
+  // Live synced Menu & Promos catalog (shared with App 1!)
+  const [catalogo, setCatalogo] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LS_CATALOGO_KEY) || 'null');
+      if (Array.isArray(saved) && saved.length > 0) return saved;
+    } catch {}
+    return DEFAULT_CATALOGO;
   });
 
   // Incoming online orders (from App 1)
@@ -471,23 +643,17 @@ export default function App() {
   const [syncOk, setSyncOk] = useState(false);
   const [copiedKey, setCopiedKey] = useState('');
 
-  // Live clock & timers
   const [nowTick, setNowTick] = useState(Date.now());
   const [toast, setToast] = useState(null);
   const lastRemoteUpdateRef = useRef(state.updatedAt || 0);
   const prevPendingCountRef = useRef(0);
 
-  // Section-specific local UI states
-  // Resumen
+  // Resumen UI
   const [resumenFiltro, setResumenFiltro] = useState('todos');
   const [resumenBusqueda, setResumenBusqueda] = useState('');
 
-  // Caja
-  const [cajaSizes, setCajaSizes] = useState(() => {
-    const m = {};
-    MENU_PIZZAS.forEach((p) => (m[p.id] = '10"'));
-    return m;
-  });
+  // Caja UI
+  const [cajaSizes, setCajaSizes] = useState({});
   const [cajaCart, setCajaCart] = useState({});
   const [cajaCliente, setCajaCliente] = useState('');
   const [cajaTelefono, setCajaTelefono] = useState('');
@@ -495,8 +661,18 @@ export default function App() {
   const [cajaRtn, setCajaRtn] = useState('');
   const [cajaCanal, setCajaCanal] = useState('Particular');
   const [cajaPago, setCajaPago] = useState('Efectivo');
+  const [cajaNota, setCajaNota] = useState('');
   const [cajaError, setCajaError] = useState('');
   const [ticketOrder, setTicketOrder] = useState(null);
+
+  // Cocina Falla Modal
+  const [fallaModalOrder, setFallaModalOrder] = useState(null);
+  const [fallaCausa, setFallaCausa] = useState(CAUSAS_FALLA_COCINA[0]);
+  const [fallaNota, setFallaNota] = useState('');
+
+  // Menu & Promos Editor Modal
+  const [editItem, setEditItem] = useState(null);
+  const [isNewItem, setIsNewItem] = useState(false);
 
   // Despacho & Motorista
   const [assignSelect, setAssignSelect] = useState({});
@@ -513,7 +689,7 @@ export default function App() {
   const [ncTel, setNcTel] = useState('');
   const [ncDir, setNcDir] = useState('');
   const [ncRtn, setNcRtn] = useState('');
-  const [ncPago, setNcPago] = useState('Contado');
+  const [ncPago, setNcPago] = useState('Efectivo');
 
   // Inventario
   const [zonaFiltro, setZonaFiltro] = useState('Todas');
@@ -532,7 +708,6 @@ export default function App() {
     setTimeout(() => setToast(null), 3500);
   }, []);
 
-  // Ensure active section is allowed for logged-in user
   useEffect(() => {
     if (sesion && !sesion.permisos.includes(section)) {
       setSection(sesion.permisos[0]);
@@ -542,13 +717,12 @@ export default function App() {
     }
   }, [sesion, section]);
 
-  // Clock tick every 15s
   useEffect(() => {
     const t = setInterval(() => setNowTick(Date.now()), 15000);
     return () => clearInterval(t);
   }, []);
 
-  // Persist internal state locally + Firebase
+  // Save internal state locally + Firebase
   const updateState = useCallback(
     (updater) => {
       setState((prev) => {
@@ -571,7 +745,33 @@ export default function App() {
     [fbUrl]
   );
 
-  // Sync online order status back to App 1 (Firebase + local)
+  // Save Menu & Promos catalog locally + Firebase + BroadcastChannel (pushes live to App 1!)
+  const updateCatalogo = useCallback(
+    (updater) => {
+      setCatalogo((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        try {
+          localStorage.setItem(LS_CATALOGO_KEY, JSON.stringify(next));
+        } catch {}
+        try {
+          const bc = new BroadcastChannel(CHANNEL_NAME);
+          bc.postMessage({ type: 'catalogo_actualizado' });
+          bc.close();
+        } catch {}
+        if (fbUrl) {
+          fetch(`${fbUrl}/catalogo_menu_v2.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(next),
+          }).catch(() => {});
+        }
+        return next;
+      });
+    },
+    [fbUrl]
+  );
+
+  // Sync online order status back to App 1
   const syncOnlineOrderUpdate = useCallback(
     (orderId, patch) => {
       setOnlineOrders((prev) => {
@@ -597,13 +797,14 @@ export default function App() {
     [fbUrl]
   );
 
-  // Poll Firebase for online orders & teammate state updates
+  // Poll Firebase
   const pollCloud = useCallback(async () => {
     if (fbUrl) {
       try {
-        const [resOnline, resSys] = await Promise.all([
+        const [resOnline, resSys, resCat] = await Promise.all([
           fetch(`${fbUrl}/pedidos_online.json`),
           fetch(`${fbUrl}/sistema_estado_v2.json`),
+          fetch(`${fbUrl}/catalogo_menu_v2.json`),
         ]);
         if (resOnline.ok) {
           const data = await resOnline.json();
@@ -626,9 +827,25 @@ export default function App() {
             remoteSys.updatedAt > lastRemoteUpdateRef.current
           ) {
             lastRemoteUpdateRef.current = remoteSys.updatedAt;
-            setState(remoteSys);
+            setState({
+              ...createInitialState(),
+              ...remoteSys,
+              limpiezaCocina: remoteSys.limpiezaCocina || createInitialState().limpiezaCocina,
+              fallasCocina: remoteSys.fallasCocina || [],
+              correccionesConteo: remoteSys.correccionesConteo ?? 0,
+            });
             try {
               localStorage.setItem(LS_STATE_KEY, JSON.stringify(remoteSys));
+            } catch {}
+          }
+        }
+
+        if (resCat.ok) {
+          const remoteCat = await resCat.json();
+          if (Array.isArray(remoteCat) && remoteCat.length > 0) {
+            setCatalogo(remoteCat);
+            try {
+              localStorage.setItem(LS_CATALOGO_KEY, JSON.stringify(remoteCat));
             } catch {}
           }
         }
@@ -652,7 +869,9 @@ export default function App() {
       bc.onmessage = () => pollCloud();
     } catch {}
     const onStorage = (e) => {
-      if (e.key === LS_ONLINE_KEY || e.key === LS_STATE_KEY) pollCloud();
+      if (e.key === LS_ONLINE_KEY || e.key === LS_STATE_KEY || e.key === LS_CATALOGO_KEY) {
+        pollCloud();
+      }
     };
     window.addEventListener('storage', onStorage);
     return () => {
@@ -662,7 +881,6 @@ export default function App() {
     };
   }, [pollCloud]);
 
-  // Notify when a new online order arrives
   const pendingOnline = useMemo(
     () => onlineOrders.filter((o) => o.estado === 'por_revisar' || o.estado === 'correccion'),
     [onlineOrders]
@@ -674,6 +892,22 @@ export default function App() {
     }
     prevPendingCountRef.current = pendingOnline.length;
   }, [pendingOnline, sesion, showToast]);
+
+  // Automatic channel rules in Caja (Option 3)
+  const handleChangeCanalCaja = (nuevoCanal) => {
+    setCajaCanal(nuevoCanal);
+    if (nuevoCanal === 'PedidosYa') {
+      setCajaPago('Pago en plataforma (2 sem — sin POS)');
+    } else if (nuevoCanal === 'Escuela crédito') {
+      setCajaPago('Crédito (1 semana)');
+    } else if (nuevoCanal === 'Mayorista') {
+      setCajaPago('Crédito (2-6 semanas)');
+    } else if (nuevoCanal === 'Escuela contado') {
+      setCajaPago('Transferencia bancaria');
+    } else if (cajaPago === 'Pago en plataforma (2 sem — sin POS)') {
+      setCajaPago('Efectivo');
+    }
+  };
 
   // Auth handlers
   const handleLogin = (e) => {
@@ -707,6 +941,7 @@ export default function App() {
     const fresh = createInitialState();
     const freshOnline = [createDemoOnlineOrder()];
     updateState(fresh);
+    updateCatalogo(DEFAULT_CATALOGO);
     setOnlineOrders(freshOnline);
     try {
       localStorage.setItem(LS_ONLINE_KEY, JSON.stringify(freshOnline));
@@ -720,10 +955,10 @@ export default function App() {
         });
       } catch {}
     }
-    showToast('Datos de demostración reiniciados');
+    showToast('Datos y promociones de demostración reiniciados');
   };
 
-  // Helpers for order workflow
+  // Create internal order helper
   const createInternalOrder = ({
     cliente,
     telefono,
@@ -737,6 +972,7 @@ export default function App() {
     total,
     onlineId = null,
     notas = '',
+    aprobadoPrimera = true,
   }) => {
     const esCredito =
       canal === 'Escuela crédito' ||
@@ -744,6 +980,16 @@ export default function App() {
       canal === 'PedidosYa' ||
       metodoPago.toLowerCase().includes('crédito') ||
       metodoPago.toLowerCase().includes('plataforma');
+
+    const esEscuela = canal === 'Escuela contado' || canal === 'Escuela crédito';
+    const notaFinal = [
+      esEscuela && !notas.toLowerCase().includes('empaque individual')
+        ? 'Empaque individual pieza por pieza'
+        : '',
+      notas.trim(),
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
     let createdNum = state.nextOrderNum;
 
@@ -761,11 +1007,12 @@ export default function App() {
         canal,
         metodoPago,
         esCredito,
+        aprobadoPrimera,
         items,
         subtotal,
         isv,
         total,
-        notas,
+        notas: notaFinal,
         estado: 'en_cocina',
         motorista: '',
         hora: now.toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' }),
@@ -773,7 +1020,6 @@ export default function App() {
         registradoPor: sesion?.nombre || 'Caja',
       };
 
-      // Decrement boxes & dough portions
       const totalPizzas = items.reduce((a, i) => a + (i.cantidad || 1), 0);
       const nextInv = prev.inventario.map((inv) => {
         let used = 0;
@@ -785,7 +1031,6 @@ export default function App() {
         return used > 0 ? { ...inv, stock: Math.max(0, inv.stock - used) } : inv;
       });
 
-      // Add to Cobros y Créditos if credit / PedidosYa
       let nextCobros = prev.cobros;
       if (esCredito) {
         const plazoDias = canal === 'Mayorista' ? 21 : canal === 'PedidosYa' ? 14 : 7;
@@ -796,7 +1041,7 @@ export default function App() {
             factura: `000-001-01-000${orderNum + 400}`,
             cliente,
             tipo: `${canal} (${plazoDias} días)`,
-            telefono: (telefono || '').replace(/\D/g, ''),
+            telefono: (telefono || WHATSAPP_EMPRESA).replace(/\D/g, ''),
             montoTotal: total,
             montoPagado: 0,
             vencimiento: vencDate,
@@ -822,6 +1067,7 @@ export default function App() {
 
   // Online order actions in Caja
   const handleAprobarOnline = (o) => {
+    const tuvoCorreccion = o.estado === 'correccion';
     const num = createInternalOrder({
       cliente: o.cliente,
       telefono: o.telefono,
@@ -835,6 +1081,7 @@ export default function App() {
       total: o.total,
       onlineId: o.id,
       notas: o.notas || '',
+      aprobadoPrimera: !tuvoCorreccion,
     });
     syncOnlineOrderUpdate(o.id, {
       estado: 'en_cocina',
@@ -845,18 +1092,26 @@ export default function App() {
   };
 
   const handlePedirCorreccionOnline = (o) => {
+    if (o.estado !== 'correccion') {
+      updateState((prev) => ({
+        ...prev,
+        correccionesConteo: (prev.correccionesConteo || 0) + 1,
+      }));
+    }
     syncOnlineOrderUpdate(o.id, { estado: 'correccion' });
-    const cleanPhone = (o.telefono || '').replace(/\D/g, '');
-    const msg = `Hola ${o.cliente}, te escribimos de *Arte y Pizza* respecto a tu pedido *${o.id}*. Para poder pasarlo a cocina necesitamos confirmar un dato de tu entrega o comprobante de pago. ¡Gracias!`;
-    window.open(
-      `https://wa.me/${cleanPhone.startsWith('504') ? cleanPhone : '504' + cleanPhone}?text=${encodeURIComponent(msg)}`,
-      '_blank'
-    );
-    showToast(`Pedido ${o.id} marcado en corrección`);
+    const cleanPhone = (o.telefono || WHATSAPP_EMPRESA).replace(/\D/g, '');
+    const target = cleanPhone.startsWith('504') ? cleanPhone : `504${cleanPhone}`;
+    const msg = `Hola ${o.cliente}, te escribimos de *Arte y Pizza* respecto a tu pedido *${o.id}*. Antes de pasarlo a cocina necesitamos confirmar un dato de tu entrega o tu comprobante de transferencia bancaria. ¡Gracias!`;
+    window.open(`https://wa.me/${target}?text=${encodeURIComponent(msg)}`, '_blank');
+    showToast(`Pedido ${o.id} detenido para corrección (RPF-01)`, 'warning');
   };
 
   const handleCancelarOnline = (o) => {
     syncOnlineOrderUpdate(o.id, { estado: 'cancelado' });
+    updateState((prev) => ({
+      ...prev,
+      correccionesConteo: (prev.correccionesConteo || 0) + 1,
+    }));
     showToast(`Pedido en línea ${o.id} cancelado`, 'warning');
   };
 
@@ -867,11 +1122,11 @@ export default function App() {
       tipoSolicitud: 'normal',
       canal: 'Particular',
       cliente: 'Ing. Roberto Zelaya (Prueba en vivo)',
-      telefono: '+504 9921-6543',
+      telefono: TELEFONO_EMPRESA,
       direccion: 'Col. Humuya, 2da avenida, Casa 8',
       rtn: '',
       metodoPago: 'Transferencia bancaria',
-      referenciaPago: 'FICOHSA-44219',
+      referenciaPago: '',
       notas: 'Prueba en vivo desde el aula',
       items: [
         { nombre: 'Suprema Arte y Pizza', tamano: '12"', cantidad: 1, precio: 350 },
@@ -900,7 +1155,7 @@ export default function App() {
     showToast(`Pedido simulado ${id} recibido en Caja`);
   };
 
-  // Caja manual order cart
+  // Caja manual cart
   const cajaCartItems = useMemo(
     () => Object.values(cajaCart).filter((i) => i.cantidad > 0),
     [cajaCart]
@@ -912,8 +1167,9 @@ export default function App() {
   const cajaIsv = +(cajaSubtotal * 0.15).toFixed(2);
   const cajaTotal = +(cajaSubtotal + cajaIsv).toFixed(2);
 
-  const updateCajaCart = (pizza, tamano, delta) => {
-    const key = `${pizza.id}__${tamano}`;
+  const updateCajaCart = (prod, tamano, precioFinal, delta) => {
+    if (prod.disponible === false && delta > 0) return;
+    const key = `${prod.id}__${tamano}`;
     setCajaCart((prev) => {
       const nextQty = Math.max(0, (prev[key]?.cantidad || 0) + delta);
       if (nextQty === 0) {
@@ -924,10 +1180,10 @@ export default function App() {
       return {
         ...prev,
         [key]: {
-          pizzaId: pizza.id,
-          nombre: pizza.nombre,
+          pizzaId: prod.id,
+          nombre: prod.nombre,
           tamano,
-          precio: pizza.precios[tamano],
+          precio: precioFinal,
           cantidad: nextQty,
         },
       };
@@ -941,7 +1197,7 @@ export default function App() {
       return;
     }
     if (cajaCartItems.length === 0) {
-      setCajaError('Agrega al menos una pizza del menú antes de enviar a cocina.');
+      setCajaError('Agrega al menos un producto del menú antes de enviar a cocina.');
       return;
     }
     setCajaError('');
@@ -952,6 +1208,8 @@ export default function App() {
       rtn: cajaRtn.trim(),
       canal: cajaCanal,
       metodoPago: cajaPago,
+      notas: cajaNota.trim(),
+      aprobadoPrimera: true,
       items: cajaCartItems.map((i) => ({
         nombre: i.nombre,
         tamano: i.tamano,
@@ -967,10 +1225,10 @@ export default function App() {
     setCajaTelefono('');
     setCajaDireccion('');
     setCajaRtn('');
+    setCajaNota('');
     showToast(`Orden #${num} registrada y enviada a Pantalla de cocina`);
   };
 
-  // Order status transitions
   const changeOrderStatus = (order, nextEstado, extra = {}) => {
     updateState((prev) => ({
       ...prev,
@@ -984,14 +1242,145 @@ export default function App() {
     }
   };
 
-  // Counts for badges
+  // Kitchen checklist toggle (Option 1 — no temperature mentioned)
+  const toggleLimpieza = (campo) => {
+    const hora = new Date().toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' });
+    updateState((prev) => ({
+      ...prev,
+      limpiezaCocina: {
+        ...prev.limpiezaCocina,
+        [campo]: !prev.limpiezaCocina?.[campo],
+        verificadoPor: sesion?.nombre || 'Cocina',
+        hora,
+      },
+    }));
+  };
+
+  // Kitchen fault report
+  const handleGuardarFallaCocina = (e) => {
+    e.preventDefault();
+    if (!fallaModalOrder) return;
+    const nueva = {
+      id: `FAL-${Date.now().toString().slice(-4)}`,
+      orderId: fallaModalOrder.id,
+      causa: fallaCausa,
+      nota: fallaNota.trim(),
+      registradoPor: sesion?.nombre || 'Cocina',
+      hora: new Date().toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' }),
+    };
+    updateState((prev) => ({
+      ...prev,
+      fallasCocina: [nueva, ...(prev.fallasCocina || [])],
+    }));
+    setFallaModalOrder(null);
+    setFallaNota('');
+    showToast(`Falla registrada en Orden #${fallaModalOrder.id}`, 'warning');
+  };
+
+  // Download daily Excel (.csv with UTF-8 BOM) (Option 5)
+  const handleDescargarReporteExcel = () => {
+    const hoy = new Date().toISOString().slice(0, 10);
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [
+      ['REPORTE OPERATIVO DIARIO - ARTE Y PIZZA', `Fecha: ${hoy}`, `Contacto: ${TELEFONO_EMPRESA}`],
+      [],
+      ['RESUMEN DE CALIDAD (INDICADOR VS CONTRA-INDICADOR)'],
+      ['Pedidos aprobados a la primera', kpiCalidad.aLaPrimera],
+      ['Pedidos con correccion o cancelados', kpiCalidad.conProblema],
+      ['Porcentaje de exactitud (%)', `${kpiCalidad.pct}%`],
+      ['Meta de calidad', '95%'],
+      [],
+      ['PEDIDOS DEL DIA'],
+      ['Orden #', 'Hora', 'Cliente', 'Canal', 'Forma de Pago', 'Estado', 'Subtotal (L)', 'ISV 15% (L)', 'Total (L)', 'Registrado por'],
+      ...state.pedidos.map((p) => [
+        `#${p.id}`,
+        p.hora,
+        p.cliente,
+        p.canal,
+        p.metodoPago,
+        p.estado,
+        p.subtotal,
+        p.isv,
+        p.total,
+        p.registradoPor || 'Caja',
+      ]),
+      [],
+      ['FALLAS REPORTADAS EN COCINA (HOJA DE VERIFICACION)'],
+      ['Hora', 'Orden #', 'Causa', 'Observacion', 'Reportado por'],
+      ...(state.fallasCocina || []).map((f) => [
+        f.hora,
+        `#${f.orderId}`,
+        f.causa,
+        f.nota || '-',
+        f.registradoPor,
+      ]),
+    ];
+
+    const csv = '\uFEFF' + rows.map((r) => r.map(esc).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Reporte_Arte_y_Pizza_${hoy}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Reporte diario descargado para Excel');
+  };
+
+  // Menu & Promos Editor actions
+  const openNewProductModal = () => {
+    setIsNewItem(true);
+    setEditItem({
+      id: `prod_${Date.now().toString().slice(-5)}`,
+      nombre: '',
+      descripcion: '',
+      categoria: 'Promos',
+      imagen: 'https://images.unsplash.com/photo-1604382354936-07c5d9983bd3?auto=format&fit=crop&w=640&q=80',
+      rating: 4.9,
+      resenas: 12,
+      masVendido: false,
+      descuentoPct: 15,
+      disponible: true,
+      esCombo: true,
+      precios: { Único: 250, '8"': 160, '10"': 230, '12"': 310 },
+      especialidades: ['Pepperoni', 'Margarita', 'Suprema'],
+    });
+  };
+
+  const handleSaveEditProduct = (e) => {
+    e.preventDefault();
+    if (!editItem?.nombre?.trim()) return;
+    const cleanItem = {
+      ...editItem,
+      nombre: editItem.nombre.trim(),
+      descripcion: (editItem.descripcion || '').trim(),
+      descuentoPct: Math.min(80, Math.max(0, parseInt(editItem.descuentoPct, 10) || 0)),
+      precios: editItem.esCombo
+        ? { Único: Math.max(1, Number(editItem.precios?.Único || 200)) }
+        : {
+            '8"': Math.max(1, Number(editItem.precios?.['8"'] || 150)),
+            '10"': Math.max(1, Number(editItem.precios?.['10"'] || 220)),
+            '12"': Math.max(1, Number(editItem.precios?.['12"'] || 300)),
+          },
+    };
+    if (isNewItem) {
+      updateCatalogo((prev) => [cleanItem, ...prev]);
+      showToast(`"${cleanItem.nombre}" agregado al Menú en vivo`);
+    } else {
+      updateCatalogo((prev) => prev.map((it) => (it.id === cleanItem.id ? cleanItem : it)));
+      showToast(`"${cleanItem.nombre}" actualizado en el Menú en vivo`);
+    }
+    setEditItem(null);
+  };
+
+  // Counts & KPIs
   const enCocinaCount = state.pedidos.filter((p) => p.estado === 'en_cocina').length;
   const listosCount = state.pedidos.filter((p) => p.estado === 'listo').length;
   const enCaminoCount = state.pedidos.filter((p) => p.estado === 'en_camino').length;
   const lowStockItems = state.inventario.filter((i) => i.stock <= i.minimo);
   const cobrosVencidosCount = state.cobros.filter((c) => c.estado === 'vencido').length;
+  const promosActivasCount = catalogo.filter((i) => Number(i.descuentoPct) > 0 && i.disponible !== false).length;
 
-  // Resumen metrics
   const pedidosNoCancelados = state.pedidos.filter((p) => p.estado !== 'cancelado');
   const ventasContado = pedidosNoCancelados
     .filter((p) => !p.esCredito)
@@ -1006,6 +1395,32 @@ export default function App() {
     .filter((c) => c.estado === 'vencido')
     .reduce((a, c) => a + (c.montoTotal - c.montoPagado), 0);
   const cobradoSemana = state.cobros.reduce((a, c) => a + c.montoPagado, 0);
+
+  // Indicador vs Contra-indicador (Resumen)
+  const kpiCalidad = useMemo(() => {
+    const aLaPrimera = state.pedidos.filter(
+      (p) => p.estado !== 'cancelado' && p.aprobadoPrimera !== false
+    ).length;
+    const canceladosInternos = state.pedidos.filter((p) => p.estado === 'cancelado').length;
+    const aprobadosTrasCorreccion = state.pedidos.filter(
+      (p) => p.estado !== 'cancelado' && p.aprobadoPrimera === false
+    ).length;
+    const conProblema =
+      canceladosInternos + Math.max(aprobadosTrasCorreccion, state.correccionesConteo || 0);
+    const totalEval = aLaPrimera + conProblema;
+    const pct = totalEval > 0 ? Math.round((aLaPrimera / totalEval) * 100) : 100;
+    return { aLaPrimera, conProblema, totalEval, pct };
+  }, [state.pedidos, state.correccionesConteo]);
+
+  // Resumen de causas de falla en cocina
+  const resumenFallas = useMemo(() => {
+    const map = {};
+    CAUSAS_FALLA_COCINA.forEach((c) => (map[c] = 0));
+    (state.fallasCocina || []).forEach((f) => {
+      map[f.causa] = (map[f.causa] || 0) + 1;
+    });
+    return Object.entries(map).map(([causa, count]) => ({ causa, count }));
+  }, [state.fallasCocina]);
 
   const topPizzas = useMemo(() => {
     const counts = {};
@@ -1034,7 +1449,15 @@ export default function App() {
       if (cleanedApp1) localStorage.setItem(LS_APP1_KEY, cleanedApp1);
       else localStorage.removeItem(LS_APP1_KEY);
     } catch {}
-    showToast('Configuración de conexión guardada');
+    // Push current catalog to Firebase immediately upon connecting
+    if (cleanedFb) {
+      fetch(`${cleanedFb}/catalogo_menu_v2.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(catalogo),
+      }).catch(() => {});
+    }
+    showToast('Configuración de conexión guardada y sincronizada');
   };
 
   const connectedApp1Link = useMemo(() => {
@@ -1060,12 +1483,14 @@ export default function App() {
     return (
       <div className="min-h-screen bg-[#143326] flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-white/10">
-          <div className="bg-[#1B4332] px-6 py-7 text-center text-white">
-            <div className="w-14 h-14 rounded-2xl bg-[#8B261D] mx-auto flex items-center justify-center shadow-lg border border-white/20 mb-3">
-              <Pizza className="w-7 h-7 text-white" />
-            </div>
+          <div className="bg-[#1B4332] px-6 py-6 text-center text-white">
+            <img
+              src="/logo-arte-y-pizza.jpg"
+              alt="Logo Arte y Pizza"
+              className="w-24 h-24 rounded-2xl object-contain bg-white p-1.5 mx-auto shadow-lg mb-3"
+            />
             <h1 className="text-xl font-extrabold tracking-tight">Sistema de Arte y Pizza</h1>
-            <p className="text-xs text-emerald-100/80 italic mt-1">
+            <p className="text-xs text-emerald-100/85 italic mt-0.5">
               "El secreto del arte está en tu paladar"
             </p>
           </div>
@@ -1127,7 +1552,6 @@ export default function App() {
               Ingresar al sistema
             </button>
 
-            {/* Discreet demo credentials drawer */}
             <div className="pt-2 border-t border-gray-100">
               <button
                 type="button"
@@ -1135,11 +1559,7 @@ export default function App() {
                 className="w-full text-xs text-gray-500 hover:text-[#1B4332] flex items-center justify-center gap-1 py-1 font-medium"
               >
                 <span>Ver accesos de demostración (para ensayos)</span>
-                {showDemoCreds ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                )}
+                {showDemoCreds ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               </button>
 
               {showDemoCreds && (
@@ -1177,7 +1597,7 @@ export default function App() {
     );
   }
 
-  // ==================== SIDEBAR MENU DEFINITION ====================
+  // ==================== SIDEBAR MENU ====================
   const navOperacion = [
     { id: 'resumen', label: 'Resumen', icon: LayoutDashboard, badge: 0 },
     { id: 'caja', label: 'Caja', icon: ShoppingCart, badge: pendingOnline.length },
@@ -1187,6 +1607,7 @@ export default function App() {
   ].filter((item) => sesion.permisos.includes(item.id));
 
   const navControl = [
+    { id: 'menu_promos', label: 'Menú y Promociones', icon: Tag, badge: promosActivasCount, badgeColor: 'bg-amber-400 text-gray-900' },
     { id: 'clientes', label: 'Clientes', icon: Users, badge: 0 },
     { id: 'inventario', label: 'Inventario', icon: Package, badge: lowStockItems.length },
     { id: 'cobros', label: 'Cobros y Créditos', icon: CreditCard, badge: cobrosVencidosCount },
@@ -1214,7 +1635,11 @@ export default function App() {
             <span className="truncate">{item.label}</span>
           </span>
           {item.badge > 0 && (
-            <span className="px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-[#D94E41] text-white min-w-[20px] text-center">
+            <span
+              className={`px-1.5 py-0.5 text-[11px] font-bold rounded-full min-w-[20px] text-center ${
+                item.badgeColor || 'bg-[#D94E41] text-white'
+              }`}
+            >
               {item.badge}
             </span>
           )}
@@ -1223,6 +1648,8 @@ export default function App() {
     });
 
   const ultimoPedido = state.pedidos[0] || null;
+  const limpiezaCompleta =
+    state.limpiezaCocina?.mesas && state.limpiezaCocina?.utensilios && state.limpiezaCocina?.horno;
 
   const estadoBadge = (estado) => {
     const map = {
@@ -1260,7 +1687,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Mobile Sidebar Overlay */}
       {mobileMenuOpen && (
         <div
           className="fixed inset-0 bg-black/40 z-40 lg:hidden"
@@ -1275,15 +1701,17 @@ export default function App() {
         }`}
       >
         <div className="p-4 overflow-y-auto flex-1 space-y-5">
-          {/* Brand */}
+          {/* Official Brand Logo */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#8B261D] flex items-center justify-center border border-white/20 shrink-0">
-                <Pizza className="w-5 h-5 text-white" />
-              </div>
+              <img
+                src="/logo-arte-y-pizza.jpg"
+                alt="Arte y Pizza"
+                className="w-10 h-10 rounded-xl object-contain bg-white p-0.5 shrink-0 shadow-xs"
+              />
               <div>
                 <div className="font-extrabold text-sm leading-tight">Arte y Pizza</div>
-                <div className="text-[10px] text-emerald-200/80">Sistema operativo</div>
+                <div className="text-[10px] text-emerald-200/80">{TELEFONO_EMPRESA}</div>
               </div>
             </div>
             <button
@@ -1294,7 +1722,6 @@ export default function App() {
             </button>
           </div>
 
-          {/* Connection pill */}
           <div className="px-3 py-2 rounded-xl bg-[#143326] flex items-center justify-between text-xs">
             <span className="flex items-center gap-2">
               {fbUrl && syncOk ? (
@@ -1308,7 +1735,6 @@ export default function App() {
             </span>
           </div>
 
-          {/* Group 1: Operación diaria */}
           {navOperacion.length > 0 && (
             <div className="space-y-1">
               <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-emerald-200/60 mb-1.5">
@@ -1318,7 +1744,6 @@ export default function App() {
             </div>
           )}
 
-          {/* Group 2: Control del negocio */}
           {navControl.length > 0 && (
             <div className="space-y-1">
               <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-emerald-200/60 mb-1.5">
@@ -1329,7 +1754,6 @@ export default function App() {
           )}
         </div>
 
-        {/* Bottom tools & user */}
         <div className="p-3 border-t border-white/10 bg-[#143326] space-y-2">
           {(sesion.esGerencia || sesion.usuario === 'ventas') && (
             <button
@@ -1372,9 +1796,8 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Main Content Area */}
+      {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Mobile Top Bar */}
         <header className="lg:hidden sticky top-0 z-30 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between">
           <button
             onClick={() => setMobileMenuOpen(true)}
@@ -1382,7 +1805,14 @@ export default function App() {
           >
             <Menu className="w-5 h-5" />
           </button>
-          <span className="font-bold text-sm text-[#1B4332]">Sistema de Arte y Pizza</span>
+          <div className="flex items-center gap-2">
+            <img
+              src="/logo-arte-y-pizza.jpg"
+              alt="Arte y Pizza"
+              className="w-7 h-7 rounded-lg object-contain border border-gray-200"
+            />
+            <span className="font-bold text-sm text-[#1B4332]">Arte y Pizza</span>
+          </div>
           <button
             onClick={handleLogout}
             className="p-2 rounded-xl bg-gray-100 text-gray-700"
@@ -1405,16 +1835,17 @@ export default function App() {
                     </span>
                   </div>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Vista general de pedidos activos, ventas del día y cuentas pendientes.
+                    Ventas, calidad en tiempo real, causas de fallas y respaldo descargable para Excel.
                   </p>
                 </div>
-                <div className="text-xs font-medium text-gray-500 bg-white px-3 py-1.5 rounded-xl border border-gray-200">
-                  {new Date(nowTick).toLocaleDateString('es-HN', {
-                    weekday: 'long',
-                    day: 'numeric',
-                    month: 'short',
-                  })}
-                </div>
+
+                <button
+                  onClick={handleDescargarReporteExcel}
+                  className="px-4 py-2 rounded-xl bg-[#1B4332] hover:bg-[#143326] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition"
+                >
+                  <Download className="w-4 h-4" />
+                  Descargar reporte del día (Excel)
+                </button>
               </div>
 
               {/* 5 KPI Cards */}
@@ -1463,10 +1894,100 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Top Pizzas + Table */}
+              {/* Quality Block: Indicador vs Contra-indicador + Causas de fallas en cocina */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="font-bold text-gray-900 text-sm">
+                        Exactitud de pedidos (Indicador vs. Contra-indicador)
+                      </h2>
+                      <p className="text-[11px] text-gray-500">
+                        Meta operativa: 95 % aprobados sin errores al primer intento
+                      </p>
+                    </div>
+                    <span
+                      className={`px-2.5 py-1 rounded-xl text-sm font-extrabold ${
+                        kpiCalidad.pct >= 95
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : kpiCalidad.pct >= 80
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-red-100 text-red-700'
+                      }`}
+                    >
+                      {kpiCalidad.pct}%
+                    </span>
+                  </div>
+
+                  <div className="w-full h-3 bg-gray-100 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        kpiCalidad.pct >= 95 ? 'bg-emerald-600' : kpiCalidad.pct >= 80 ? 'bg-amber-500' : 'bg-red-600'
+                      }`}
+                      style={{ width: `${kpiCalidad.pct}%` }}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-100">
+                      <span className="text-[11px] text-emerald-800 font-semibold block">
+                        Indicador · Aprobados a la primera
+                      </span>
+                      <span className="text-xl font-extrabold text-emerald-900">
+                        {kpiCalidad.aLaPrimera}
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-red-50 border border-red-100">
+                      <span className="text-[11px] text-red-700 font-semibold block">
+                        Contra-indicador · Corrección / Cancelados
+                      </span>
+                      <span className="text-xl font-extrabold text-red-800">
+                        {kpiCalidad.conProblema}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Hoja de verificación de fallas en cocina */}
+                <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="font-bold text-gray-900 text-sm">
+                        Causas de fallas del día (Cocina)
+                      </h2>
+                      <p className="text-[11px] text-gray-500">
+                        Registro en vivo reportado desde Pantalla de cocina
+                      </p>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-xl bg-gray-100 text-gray-800 text-xs font-extrabold">
+                      {(state.fallasCocina || []).length} reportes
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    {resumenFallas.map((f) => (
+                      <div
+                        key={f.causa}
+                        className="flex items-center justify-between text-xs bg-gray-50 px-3 py-2 rounded-xl border border-gray-100"
+                      >
+                        <span className="font-medium text-gray-700">{f.causa}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full font-extrabold ${
+                            f.count > 0 ? 'bg-amber-100 text-amber-900' : 'bg-gray-200 text-gray-500'
+                          }`}
+                        >
+                          {f.count}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Top Pizzas + Orders Table */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
                 <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-3">
-                  <h2 className="font-bold text-gray-900 text-sm">Pizzas más vendidas hoy</h2>
+                  <h2 className="font-bold text-gray-900 text-sm">Productos más vendidos hoy</h2>
                   {topPizzas.length === 0 ? (
                     <p className="text-xs text-gray-400">Sin ventas registradas aún.</p>
                   ) : (
@@ -1519,7 +2040,7 @@ export default function App() {
                         value={resumenBusqueda}
                         onChange={(e) => setResumenBusqueda(e.target.value)}
                         placeholder="Buscar cliente o #orden..."
-                        className="pl-8 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                        className="pl-8 pr-3 py-1.5 text-xs rounded-lg border border-gray-200"
                       />
                     </div>
                   </div>
@@ -1635,142 +2156,197 @@ export default function App() {
                   </p>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    {pendingOnline.map((o) => (
-                      <div
-                        key={o.id}
-                        className="p-4 rounded-xl border border-stone-200 bg-[#FBF9F6] space-y-2.5"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-extrabold text-sm text-gray-900">{o.id}</span>
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                                {o.canal}
-                              </span>
-                              {o.estado === 'correccion' && (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                                  En corrección
+                    {pendingOnline.map((o) => {
+                      const faltaRef =
+                        o.metodoPago === 'Transferencia bancaria' && !o.referenciaPago?.trim();
+                      return (
+                        <div
+                          key={o.id}
+                          className="p-4 rounded-xl border border-stone-200 bg-[#FBF9F6] space-y-2.5"
+                        >
+                          {/* Automatic Yellow Alert when Transfer has no reference */}
+                          {faltaRef && (
+                            <div className="p-2.5 rounded-lg bg-amber-100 border border-amber-300 text-amber-950 text-xs font-bold flex items-center gap-2">
+                              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-700" />
+                              Revisar comprobante de transferencia antes de aprobar
+                            </div>
+                          )}
+
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-extrabold text-sm text-gray-900">{o.id}</span>
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                                  {o.canal}
                                 </span>
+                                {o.estado === 'correccion' && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                                    En corrección
+                                  </span>
+                                )}
+                              </div>
+                              <div className="font-bold text-xs text-gray-800 mt-1">{o.cliente}</div>
+                              <div className="text-[11px] text-gray-500">
+                                {o.telefono} · {o.direccion}
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <div className="font-extrabold text-sm text-[#1B4332]">
+                                {formatL(o.total)}
+                              </div>
+                              <div className="text-[10px] text-gray-500">{o.metodoPago}</div>
+                              {o.referenciaPago && (
+                                <div className="text-[10px] font-mono text-emerald-700">
+                                  Ref: {o.referenciaPago}
+                                </div>
                               )}
                             </div>
-                            <div className="font-bold text-xs text-gray-800 mt-1">{o.cliente}</div>
-                            <div className="text-[11px] text-gray-500">
-                              {o.telefono} · {o.direccion}
-                            </div>
                           </div>
-                          <div className="text-right">
-                            <div className="font-extrabold text-sm text-[#1B4332]">
-                              {formatL(o.total)}
-                            </div>
-                            <div className="text-[10px] text-gray-500">{o.metodoPago}</div>
-                            {o.referenciaPago && (
-                              <div className="text-[10px] font-mono text-emerald-700">
-                                Ref: {o.referenciaPago}
+
+                          <div className="bg-white rounded-lg p-2.5 border border-stone-200 text-xs space-y-0.5">
+                            {(o.items || []).map((it, idx) => (
+                              <div key={idx} className="flex justify-between">
+                                <span>
+                                  <strong>{it.cantidad}x</strong> {it.nombre} ({it.tamano})
+                                </span>
+                                <span>{formatL(it.precio * it.cantidad)}</span>
+                              </div>
+                            ))}
+                            {o.notas && (
+                              <div className="text-[11px] text-amber-800 pt-1 italic">
+                                Nota: {o.notas}
                               </div>
                             )}
                           </div>
-                        </div>
 
-                        <div className="bg-white rounded-lg p-2.5 border border-stone-200 text-xs space-y-0.5">
-                          {(o.items || []).map((it, idx) => (
-                            <div key={idx} className="flex justify-between">
-                              <span>
-                                <strong>{it.cantidad}x</strong> {it.nombre} ({it.tamano})
-                              </span>
-                              <span>{formatL(it.precio * it.cantidad)}</span>
-                            </div>
-                          ))}
-                          {o.notas && (
-                            <div className="text-[11px] text-amber-800 pt-1 italic">
-                              Nota: {o.notas}
-                            </div>
-                          )}
+                          <div className="grid grid-cols-3 gap-2 pt-1">
+                            <button
+                              onClick={() => handleAprobarOnline(o)}
+                              className="col-span-3 sm:col-span-1 py-2 px-2.5 rounded-lg bg-[#1B4332] hover:bg-[#143326] text-white text-xs font-bold flex items-center justify-center gap-1"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Aprobar
+                            </button>
+                            <button
+                              onClick={() => handlePedirCorreccionOnline(o)}
+                              className="col-span-2 sm:col-span-1 py-2 px-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold flex items-center justify-center gap-1"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              Corregir
+                            </button>
+                            <button
+                              onClick={() => handleCancelarOnline(o)}
+                              className="col-span-1 py-2 px-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold flex items-center justify-center gap-1"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                              Cancelar
+                            </button>
+                          </div>
                         </div>
-
-                        <div className="grid grid-cols-3 gap-2 pt-1">
-                          <button
-                            onClick={() => handleAprobarOnline(o)}
-                            className="col-span-3 sm:col-span-1 py-2 px-2.5 rounded-lg bg-[#1B4332] hover:bg-[#143326] text-white text-xs font-bold flex items-center justify-center gap-1"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            Aprobar
-                          </button>
-                          <button
-                            onClick={() => handlePedirCorreccionOnline(o)}
-                            className="col-span-2 sm:col-span-1 py-2 px-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold flex items-center justify-center gap-1"
-                          >
-                            <MessageCircle className="w-3.5 h-3.5" />
-                            Corregir
-                          </button>
-                          <button
-                            onClick={() => handleCancelarOnline(o)}
-                            className="col-span-1 py-2 px-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold flex items-center justify-center gap-1"
-                          >
-                            <XCircle className="w-3.5 h-3.5" />
-                            Cancelar
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
 
-              {/* MAIN POS GRID */}
+              {/* MAIN POS GRID (Linked live with Menú y Promociones) */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                {/* Left: Menu */}
                 <div className="lg:col-span-7 space-y-3">
-                  <h2 className="font-bold text-gray-800 text-sm">Menú rápido (8", 10" y 12")</h2>
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-bold text-gray-800 text-sm">
+                      Menú y promociones activas
+                    </h2>
+                    {sesion.permisos.includes('menu_promos') && (
+                      <button
+                        onClick={() => setSection('menu_promos')}
+                        className="text-xs font-bold text-[#8B261D] hover:underline"
+                      >
+                        Editar precios / promos →
+                      </button>
+                    )}
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {MENU_PIZZAS.map((p) => {
-                      const sz = cajaSizes[p.id] || '10"';
+                    {catalogo.map((p) => {
+                      const sz = p.esCombo ? 'Único' : cajaSizes[p.id] || '10"';
+                      const rawPrice = Number(p.precios?.[sz] || 0);
+                      const finalPrice = precioConDescuento(rawPrice, p.descuentoPct);
                       const qty = cajaCart[`${p.id}__${sz}`]?.cantidad || 0;
+                      const agotado = p.disponible === false;
+
                       return (
                         <div
                           key={p.id}
-                          className="bg-white rounded-2xl border border-gray-200 p-4 shadow-xs flex flex-col justify-between gap-3"
+                          className={`bg-white rounded-2xl border border-gray-200 p-4 shadow-xs flex flex-col justify-between gap-3 ${
+                            agotado ? 'opacity-50' : ''
+                          }`}
                         >
                           <div>
-                            <div className="font-bold text-sm text-gray-900">{p.nombre}</div>
-                            <div className="grid grid-cols-3 gap-1.5 mt-2">
-                              {['8"', '10"', '12"'].map((t) => (
-                                <button
-                                  key={t}
-                                  type="button"
-                                  onClick={() => setCajaSizes((prev) => ({ ...prev, [p.id]: t }))}
-                                  className={`py-1 rounded-lg text-xs font-semibold border ${
-                                    sz === t
-                                      ? 'bg-[#1B4332] text-white border-[#1B4332]'
-                                      : 'bg-gray-50 text-gray-700 border-gray-200'
-                                  }`}
-                                >
-                                  {t}
-                                </button>
-                              ))}
+                            <div className="flex items-start justify-between gap-1.5">
+                              <div className="font-bold text-sm text-gray-900">{p.nombre}</div>
+                              {Number(p.descuentoPct) > 0 && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#FDE047] text-gray-900 text-[10px] font-extrabold shrink-0">
+                                  -{p.descuentoPct}%
+                                </span>
+                              )}
                             </div>
+
+                            {!p.esCombo ? (
+                              <div className="grid grid-cols-3 gap-1.5 mt-2">
+                                {['8"', '10"', '12"'].map((t) => (
+                                  <button
+                                    key={t}
+                                    type="button"
+                                    disabled={agotado}
+                                    onClick={() => setCajaSizes((prev) => ({ ...prev, [p.id]: t }))}
+                                    className={`py-1 rounded-lg text-xs font-semibold border ${
+                                      sz === t
+                                        ? 'bg-[#1B4332] text-white border-[#1B4332]'
+                                        : 'bg-gray-50 text-gray-700 border-gray-200'
+                                    }`}
+                                  >
+                                    {t}
+                                  </button>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="inline-block mt-1.5 text-[11px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
+                                {p.categoria} · Precio único
+                              </span>
+                            )}
                           </div>
 
                           <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-                            <span className="font-extrabold text-sm text-gray-900">
-                              {formatL(p.precios[sz])}
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => updateCajaCart(p, sz, -1)}
-                                className="w-7 h-7 rounded-lg bg-gray-100 hover:bg-gray-200 flex items-center justify-center"
-                              >
-                                <Minus className="w-3.5 h-3.5" />
-                              </button>
-                              <span className="w-6 text-center text-sm font-bold">{qty}</span>
-                              <button
-                                type="button"
-                                onClick={() => updateCajaCart(p, sz, 1)}
-                                className="w-7 h-7 rounded-lg bg-[#8B261D] hover:bg-[#731F17] text-white flex items-center justify-center"
-                              >
-                                <Plus className="w-3.5 h-3.5" />
-                              </button>
+                            <div>
+                              <span className="font-extrabold text-sm text-gray-900">
+                                {formatL(finalPrice)}
+                              </span>
+                              {Number(p.descuentoPct) > 0 && (
+                                <span className="ml-1.5 text-[11px] text-gray-400 line-through">
+                                  {formatL(rawPrice)}
+                                </span>
+                              )}
                             </div>
+                            {agotado ? (
+                              <span className="text-[11px] font-bold text-red-600">Agotado</span>
+                            ) : (
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => updateCajaCart(p, sz, finalPrice, -1)}
+                                  className="w-7 h-7 rounded-lg bg-gray-100 hover:bg-gray-200 flex items-center justify-center"
+                                >
+                                  <Minus className="w-3.5 h-3.5" />
+                                </button>
+                                <span className="w-6 text-center text-sm font-bold">{qty}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => updateCajaCart(p, sz, finalPrice, 1)}
+                                  className="w-7 h-7 rounded-lg bg-[#8B261D] hover:bg-[#731F17] text-white flex items-center justify-center"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </div>
                       );
@@ -1778,7 +2354,7 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Right: Order Form + Last Order Tracker */}
+                {/* Right: Order Form + Automatic Channel Rules + Last Order */}
                 <div className="lg:col-span-5 space-y-4">
                   <form
                     onSubmit={handleRegistrarPedidoCaja}
@@ -1796,8 +2372,7 @@ export default function App() {
                             setCajaTelefono(cl.telefono);
                             setCajaDireccion(cl.direccion);
                             setCajaRtn(cl.rtn || '');
-                            setCajaCanal(cl.tipo);
-                            setCajaPago(cl.condicionPago);
+                            handleChangeCanalCaja(cl.tipo);
                           }
                         }}
                         defaultValue=""
@@ -1815,6 +2390,20 @@ export default function App() {
                     {cajaError && (
                       <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
                         {cajaError}
+                      </div>
+                    )}
+
+                    {/* Automatic Channel Rule Notices (Option 3) */}
+                    {cajaCanal === 'PedidosYa' && (
+                      <div className="p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-[11px] font-semibold">
+                        Regla PedidosYa aplicada: Pago en plataforma (liquidación a 2 semanas). No
+                        cobrar con terminal POS en el local.
+                      </div>
+                    )}
+                    {(cajaCanal === 'Escuela contado' || cajaCanal === 'Escuela crédito') && (
+                      <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-semibold">
+                        Regla Escuela aplicada: Se enviará a cocina con aviso automático de
+                        "Empaque individual pieza por pieza".
                       </div>
                     )}
 
@@ -1849,7 +2438,7 @@ export default function App() {
                       />
                       <select
                         value={cajaCanal}
-                        onChange={(e) => setCajaCanal(e.target.value)}
+                        onChange={(e) => handleChangeCanalCaja(e.target.value)}
                         className="px-2.5 py-2 text-xs rounded-xl border border-gray-300 bg-white"
                       >
                         {CANALES.map((c) => (
@@ -1860,23 +2449,30 @@ export default function App() {
                       </select>
                       <select
                         value={cajaPago}
+                        disabled={cajaCanal === 'PedidosYa'}
                         onChange={(e) => setCajaPago(e.target.value)}
-                        className="px-2.5 py-2 text-xs rounded-xl border border-gray-300 bg-white"
+                        className="px-2.5 py-2 text-xs rounded-xl border border-gray-300 bg-white disabled:bg-gray-100"
                       >
                         <option>Efectivo</option>
                         <option>Transferencia bancaria</option>
                         <option>Tarjeta (POS)</option>
                         <option>Crédito (1 semana)</option>
                         <option>Crédito (2-6 semanas)</option>
-                        <option>Pago en plataforma (2 sem)</option>
+                        <option>Pago en plataforma (2 sem — sin POS)</option>
                       </select>
+                      <input
+                        type="text"
+                        value={cajaNota}
+                        onChange={(e) => setCajaNota(e.target.value)}
+                        placeholder="Nota para cocina (opcional)"
+                        className="col-span-2 px-3 py-2 text-xs rounded-xl border border-gray-300"
+                      />
                     </div>
 
-                    {/* Cart Summary */}
                     <div className="bg-gray-50 rounded-xl p-3 border border-gray-200 space-y-1 text-xs">
                       {cajaCartItems.length === 0 ? (
                         <div className="text-gray-400 text-center py-2">
-                          Agrega pizzas del menú de la izquierda
+                          Agrega productos del menú de la izquierda
                         </div>
                       ) : (
                         cajaCartItems.map((i) => (
@@ -1912,7 +2508,6 @@ export default function App() {
                     </button>
                   </form>
 
-                  {/* Last Order Tracker */}
                   {ultimoPedido && (
                     <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-xs space-y-3">
                       <div className="flex items-center justify-between">
@@ -1947,7 +2542,7 @@ export default function App() {
 
           {/* ==================== 3. PANTALLA DE COCINA ==================== */}
           {section === 'cocina' && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
@@ -1957,7 +2552,7 @@ export default function App() {
                     </span>
                   </div>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Control de masa fermentada (48 horas) y comandas en preparación.
+                    Revisión de limpieza, control de masa (48 h) y comandas en preparación.
                   </p>
                 </div>
 
@@ -1983,6 +2578,67 @@ export default function App() {
                 </div>
               </div>
 
+              {/* Revisión rápida de limpieza antes de cocinar (Option 1 — sin temperatura) */}
+              <div
+                className={`rounded-2xl border p-4 shadow-xs transition ${
+                  limpiezaCompleta
+                    ? 'bg-emerald-50/70 border-emerald-200'
+                    : 'bg-amber-50/70 border-amber-200'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h2 className="font-bold text-sm text-gray-900">
+                      Revisión de limpieza antes de cocinar
+                    </h2>
+                    <p className="text-[11px] text-gray-600">
+                      {limpiezaCompleta
+                        ? `Verificado completo por ${state.limpiezaCocina.verificadoPor} a las ${state.limpiezaCocina.hora}`
+                        : 'Marca las 3 casillas al iniciar el turno de cocina.'}
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                      limpiezaCompleta
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-amber-200 text-amber-950'
+                    }`}
+                  >
+                    {limpiezaCompleta ? 'Listo para cocinar' : 'Pendiente de revisar'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {[
+                    { key: 'mesas', label: 'Mesas desinfectadas' },
+                    { key: 'utensilios', label: 'Utensilios limpios' },
+                    { key: 'horno', label: 'Horno listo' },
+                  ].map((chk) => {
+                    const checked = Boolean(state.limpiezaCocina?.[chk.key]);
+                    return (
+                      <button
+                        key={chk.key}
+                        type="button"
+                        onClick={() => toggleLimpieza(chk.key)}
+                        className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-xs font-bold transition ${
+                          checked
+                            ? 'bg-white border-emerald-300 text-emerald-900'
+                            : 'bg-white/80 border-amber-200 text-gray-700 hover:bg-white'
+                        }`}
+                      >
+                        {checked ? (
+                          <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0" />
+                        ) : (
+                          <Square className="w-4 h-4 text-gray-400 shrink-0" />
+                        )}
+                        <span>{chk.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Active Kitchen Cards */}
               {state.pedidos.filter((p) => p.estado === 'en_cocina').length === 0 ? (
                 <div className="bg-white rounded-2xl border border-gray-200 p-10 text-center">
                   <ChefHat className="w-10 h-10 text-gray-300 mx-auto mb-2" />
@@ -2029,8 +2685,13 @@ export default function App() {
                               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-gray-100 text-gray-700">
                                 {p.canal}
                               </span>
+                              {(p.canal === 'Escuela contado' || p.canal === 'Escuela crédito') && (
+                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
+                                  Empaque individual
+                                </span>
+                              )}
                               {p.canal === 'Mayorista' && (
-                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-blue-100 text-blue-800">
+                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-800">
                                   Lote precocinado / congelado
                                 </span>
                               )}
@@ -2044,23 +2705,36 @@ export default function App() {
                                 </div>
                               ))}
                               {p.notas && (
-                                <div className="text-xs text-amber-800 pt-1 border-t border-gray-200">
+                                <div className="text-xs text-amber-800 pt-1 border-t border-gray-200 font-medium">
                                   Nota: {p.notas}
                                 </div>
                               )}
                             </div>
                           </div>
 
-                          <button
-                            onClick={() => {
-                              changeOrderStatus(p, 'listo');
-                              showToast(`Orden #${p.id} marcada lista y enviada a Despacho`);
-                            }}
-                            className="w-full py-3 rounded-xl bg-[#1B4332] hover:bg-[#143326] text-white font-bold text-sm flex items-center justify-center gap-2 transition"
-                          >
-                            <CheckCircle2 className="w-4 h-4" />
-                            Marcar listo
-                          </button>
+                          <div className="space-y-2">
+                            <button
+                              onClick={() => {
+                                changeOrderStatus(p, 'listo');
+                                showToast(`Orden #${p.id} marcada lista y enviada a Despacho`);
+                              }}
+                              className="w-full py-3 rounded-xl bg-[#1B4332] hover:bg-[#143326] text-white font-bold text-sm flex items-center justify-center gap-2 transition"
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
+                              Marcar listo
+                            </button>
+                            <button
+                              onClick={() => {
+                                setFallaModalOrder(p);
+                                setFallaCausa(CAUSAS_FALLA_COCINA[0]);
+                                setFallaNota('');
+                              }}
+                              className="w-full py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                            >
+                              <Flag className="w-3.5 h-3.5" />
+                              Reportar falla
+                            </button>
+                          </div>
                         </div>
                       );
                     })}
@@ -2085,7 +2759,6 @@ export default function App() {
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                {/* Col 1: Por asignar */}
                 <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-4">
                   <h2 className="font-bold text-sm text-gray-900 flex items-center justify-between">
                     <span>Listos por asignar</span>
@@ -2108,15 +2781,13 @@ export default function App() {
                             key={p.id}
                             className="p-4 rounded-xl border border-gray-200 bg-gray-50 space-y-3"
                           >
-                            <div className="flex justify-between items-start">
-                              <div>
-                                <div className="font-bold text-sm text-gray-900">
-                                  Orden #{p.id} · {p.cliente}
-                                </div>
-                                <div className="text-xs text-gray-500">{p.direccion}</div>
-                                <div className="text-[11px] text-gray-500 mt-0.5">
-                                  {p.canal} · {formatL(p.total)}
-                                </div>
+                            <div>
+                              <div className="font-bold text-sm text-gray-900">
+                                Orden #{p.id} · {p.cliente}
+                              </div>
+                              <div className="text-xs text-gray-500">{p.direccion}</div>
+                              <div className="text-[11px] text-gray-500 mt-0.5">
+                                {p.canal} · {formatL(p.total)}
                               </div>
                             </div>
 
@@ -2153,7 +2824,6 @@ export default function App() {
                   )}
                 </div>
 
-                {/* Col 2: En camino */}
                 <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs space-y-4">
                   <h2 className="font-bold text-sm text-gray-900 flex items-center justify-between">
                     <span>En camino</span>
@@ -2240,7 +2910,8 @@ export default function App() {
                   {state.pedidos
                     .filter((p) => p.estado === 'en_camino' && p.motorista === motoristaActivo)
                     .map((p) => {
-                      const cleanPhone = (p.telefono || '').replace(/\D/g, '');
+                      const cleanPhone = (p.telefono || WHATSAPP_EMPRESA).replace(/\D/g, '');
+                      const target = cleanPhone.startsWith('504') ? cleanPhone : `504${cleanPhone}`;
                       const cobrarEnMano = p.metodoPago === 'Efectivo' || p.metodoPago === 'Tarjeta (POS)';
                       return (
                         <div
@@ -2268,14 +2939,14 @@ export default function App() {
 
                           <div className="flex gap-2">
                             <a
-                              href={`tel:${p.telefono}`}
+                              href={`tel:${p.telefono || TELEFONO_EMPRESA}`}
                               className="flex-1 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold flex items-center justify-center gap-1.5"
                             >
                               <Phone className="w-3.5 h-3.5" />
                               Llamar
                             </a>
                             <a
-                              href={`https://wa.me/${cleanPhone.startsWith('504') ? cleanPhone : '504' + cleanPhone}?text=${encodeURIComponent(`Hola ${p.cliente}, voy en camino con tu pedido #${p.id} de Arte y Pizza 🍕`)}`}
+                              href={`https://wa.me/${target}?text=${encodeURIComponent(`Hola ${p.cliente}, voy en camino con tu pedido #${p.id} de Arte y Pizza 🍕`)}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="flex-1 py-2 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold flex items-center justify-center gap-1.5"
@@ -2303,7 +2974,183 @@ export default function App() {
             </div>
           )}
 
-          {/* ==================== 6. CLIENTES ==================== */}
+          {/* ==================== 6. MENÚ Y PROMOCIONES (LIVE LINKED WITH APP 1) ==================== */}
+          {section === 'menu_promos' && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-2xl font-extrabold text-gray-900">Menú y Promociones</h1>
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-gray-200 text-gray-600">
+                      COM.MN.001
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Cada descuento, precio nuevo o producto agotado que cambies aquí se actualiza en
+                    vivo en el Menú del Cliente (App 1) y en Caja.
+                  </p>
+                </div>
+
+                <button
+                  onClick={openNewProductModal}
+                  className="px-4 py-2 rounded-xl bg-[#8B261D] hover:bg-[#731F17] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs"
+                >
+                  <Plus className="w-4 h-4" />
+                  Nuevo producto / promoción
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {catalogo.map((item) => {
+                  const baseMin = Math.min(...Object.values(item.precios || {}).map(Number));
+                  const finalMin = precioConDescuento(baseMin, item.descuentoPct);
+                  const agotado = item.disponible === false;
+
+                  return (
+                    <div
+                      key={item.id}
+                      className={`bg-white rounded-2xl border p-4 shadow-xs flex flex-col justify-between gap-3 ${
+                        agotado ? 'border-red-200 bg-red-50/20' : 'border-gray-200'
+                      }`}
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex gap-3">
+                          <img
+                            src={item.imagen}
+                            alt={item.nombre}
+                            onError={(e) => {
+                              e.currentTarget.src = '/logo-arte-y-pizza.jpg';
+                            }}
+                            className="w-16 h-16 rounded-xl object-cover bg-gray-100 shrink-0 border border-gray-100"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">
+                                {item.categoria}
+                              </span>
+                              {Number(item.descuentoPct) > 0 && (
+                                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#FDE047] text-gray-900">
+                                  {item.descuentoPct}% DTO
+                                </span>
+                              )}
+                            </div>
+                            <h3 className="font-bold text-sm text-gray-900 mt-1 truncate">
+                              {item.nombre}
+                            </h3>
+                            <div className="text-xs font-extrabold text-[#1B4332]">
+                              {!item.esCombo && 'Desde '}
+                              {formatL(finalMin)}
+                              {Number(item.descuentoPct) > 0 && (
+                                <span className="ml-1.5 text-gray-400 line-through font-normal">
+                                  {formatL(baseMin)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Quick Discount Buttons */}
+                        <div>
+                          <span className="text-[11px] font-semibold text-gray-500 block mb-1">
+                            Descuento rápido en vivo:
+                          </span>
+                          <div className="flex gap-1 flex-wrap">
+                            {[0, 10, 15, 20, 25, 30].map((pct) => (
+                              <button
+                                key={pct}
+                                type="button"
+                                onClick={() => {
+                                  updateCatalogo((prev) =>
+                                    prev.map((x) =>
+                                      x.id === item.id ? { ...x, descuentoPct: pct } : x
+                                    )
+                                  );
+                                  showToast(
+                                    pct > 0
+                                      ? `Descuento ${pct}% activado en "${item.nombre}"`
+                                      : `Descuento retirado de "${item.nombre}"`
+                                  );
+                                }}
+                                className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition ${
+                                  Number(item.descuentoPct) === pct
+                                    ? 'bg-[#FDE047] text-gray-900 border-amber-400'
+                                    : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
+                                }`}
+                              >
+                                {pct === 0 ? 'Sin dto' : `${pct}%`}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="pt-2.5 border-t border-gray-100 flex items-center justify-between gap-1.5 flex-wrap">
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateCatalogo((prev) =>
+                                prev.map((x) =>
+                                  x.id === item.id ? { ...x, masVendido: !x.masVendido } : x
+                                )
+                              );
+                            }}
+                            className={`px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 border ${
+                              item.masVendido
+                                ? 'bg-amber-50 text-amber-900 border-amber-300'
+                                : 'bg-white text-gray-500 border-gray-200'
+                            }`}
+                          >
+                            <Star className="w-3 h-3" />
+                            Más vendido
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextDisp = item.disponible === false;
+                              updateCatalogo((prev) =>
+                                prev.map((x) =>
+                                  x.id === item.id ? { ...x, disponible: nextDisp } : x
+                                )
+                              );
+                              showToast(
+                                nextDisp
+                                  ? `"${item.nombre}" disponible nuevamente`
+                                  : `"${item.nombre}" pausado como Agotado`,
+                                nextDisp ? 'success' : 'warning'
+                              );
+                            }}
+                            className={`px-2 py-1 rounded-lg text-[11px] font-bold border ${
+                              agotado
+                                ? 'bg-red-100 text-red-700 border-red-200'
+                                : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            }`}
+                          >
+                            {agotado ? 'Agotado' : 'Disponible'}
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsNewItem(false);
+                            setEditItem({ ...item, precios: { ...(item.precios || {}) } });
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-800 text-[11px] font-bold flex items-center gap-1"
+                        >
+                          <Edit3 className="w-3 h-3" />
+                          Editar
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* ==================== 7. CLIENTES ==================== */}
           {section === 'clientes' && (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2396,8 +3243,7 @@ export default function App() {
                               setCajaTelefono(c.telefono);
                               setCajaDireccion(c.direccion);
                               setCajaRtn(c.rtn || '');
-                              setCajaCanal(c.tipo);
-                              setCajaPago(c.condicionPago);
+                              handleChangeCanalCaja(c.tipo);
                               setSection('caja');
                             }}
                             className="flex-1 py-1.5 rounded-lg bg-[#1B4332] hover:bg-[#143326] text-white text-xs font-semibold"
@@ -2412,7 +3258,7 @@ export default function App() {
             </div>
           )}
 
-          {/* ==================== 7. INVENTARIO ==================== */}
+          {/* ==================== 8. INVENTARIO ==================== */}
           {section === 'inventario' && (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2528,7 +3374,7 @@ export default function App() {
             </div>
           )}
 
-          {/* ==================== 8. COBROS Y CRÉDITOS ==================== */}
+          {/* ==================== 9. COBROS Y CRÉDITOS ==================== */}
           {section === 'cobros' && (
             <div className="space-y-5">
               <div>
@@ -2579,6 +3425,8 @@ export default function App() {
                     <tbody className="divide-y divide-gray-100">
                       {state.cobros.map((c) => {
                         const saldo = Math.max(0, c.montoTotal - c.montoPagado);
+                        const tel = (c.telefono || WHATSAPP_EMPRESA).replace(/\D/g, '');
+                        const target = tel.startsWith('504') ? tel : `504${tel}`;
                         return (
                           <tr key={c.id} className="hover:bg-gray-50">
                             <td className="p-3.5">
@@ -2632,7 +3480,7 @@ export default function App() {
                                     Registrar pago
                                   </button>
                                   <a
-                                    href={`https://wa.me/${c.telefono}?text=${encodeURIComponent(`Estimados ${c.cliente}, les saludamos cordialmente de Arte y Pizza. Les recordamos el saldo pendiente de ${formatL(saldo)} correspondiente a la factura ${c.factura} (vencimiento ${c.vencimiento}). Agradecemos su confirmación.`)}`}
+                                    href={`https://wa.me/${target}?text=${encodeURIComponent(`Estimados ${c.cliente}, les saludamos cordialmente de Arte y Pizza (${TELEFONO_EMPRESA}). Les recordamos el saldo pendiente de ${formatL(saldo)} correspondiente a la factura ${c.factura} (vencimiento ${c.vencimiento}). Agradecemos su confirmación.`)}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="px-2.5 py-1.5 rounded-lg bg-[#25D366] hover:bg-[#1ebe5d] text-white font-semibold inline-flex items-center gap-1"
@@ -2656,6 +3504,225 @@ export default function App() {
       </div>
 
       {/* ==================== MODALS ==================== */}
+
+      {/* Reportar Falla en Cocina Modal */}
+      {fallaModalOrder && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleGuardarFallaCocina}
+            className="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl space-y-3.5"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-sm text-gray-900 flex items-center gap-1.5">
+                <Flag className="w-4 h-4 text-amber-600" />
+                Reportar falla — Orden #{fallaModalOrder.id}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setFallaModalOrder(null)}
+                className="p-1 text-gray-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-gray-500">
+              Se sumará automáticamente a la tabla de Causas de fallas del día en Resumen.
+            </p>
+
+            <div className="space-y-2">
+              {CAUSAS_FALLA_COCINA.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setFallaCausa(c)}
+                  className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs font-bold transition ${
+                    fallaCausa === c
+                      ? 'bg-amber-50 border-amber-400 text-amber-950'
+                      : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+
+            <input
+              type="text"
+              value={fallaNota}
+              onChange={(e) => setFallaNota(e.target.value)}
+              placeholder="Detalle breve (opcional)"
+              className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300"
+            />
+
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setFallaModalOrder(null)}
+                className="flex-1 py-2 rounded-xl bg-gray-100 text-xs font-bold text-gray-700"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="flex-1 py-2 rounded-xl bg-[#8B261D] text-white text-xs font-bold"
+              >
+                Guardar falla
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit / Add Product Modal (Menú y Promociones) */}
+      {editItem && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveEditProduct}
+            className="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto space-y-3.5"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-base text-gray-900">
+                {isNewItem ? 'Nuevo producto / promoción' : 'Editar producto del menú'}
+              </h3>
+              <button type="button" onClick={() => setEditItem(null)} className="p-1">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">Nombre *</label>
+              <input
+                type="text"
+                required
+                value={editItem.nombre}
+                onChange={(e) => setEditItem({ ...editItem, nombre: e.target.value })}
+                placeholder="Ej. Combo Pareja 2x1"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">Descripción</label>
+              <textarea
+                rows="2"
+                value={editItem.descripcion}
+                onChange={(e) => setEditItem({ ...editItem, descripcion: e.target.value })}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Categoría</label>
+                <select
+                  value={editItem.categoria}
+                  onChange={(e) => setEditItem({ ...editItem, categoria: e.target.value })}
+                  className="w-full px-2.5 py-2 text-xs rounded-xl border border-gray-300 bg-white"
+                >
+                  <option>Promos</option>
+                  <option>Combos</option>
+                  <option>Pizzas clásicas</option>
+                  <option>Especiales</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Descuento (%)</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="80"
+                  value={editItem.descuentoPct}
+                  onChange={(e) => setEditItem({ ...editItem, descuentoPct: e.target.value })}
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <input
+                id="chk-combo"
+                type="checkbox"
+                checked={Boolean(editItem.esCombo)}
+                onChange={(e) => setEditItem({ ...editItem, esCombo: e.target.checked })}
+              />
+              <label htmlFor="chk-combo" className="text-xs font-semibold text-gray-700">
+                Es combo / promoción de precio único
+              </label>
+            </div>
+
+            {editItem.esCombo ? (
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Precio regular en Lempiras (L)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  value={editItem.precios?.Único || 250}
+                  onChange={(e) =>
+                    setEditItem({
+                      ...editItem,
+                      precios: { ...editItem.precios, Único: Number(e.target.value) },
+                    })
+                  }
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300"
+                />
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-2">
+                {['8"', '10"', '12"'].map((sz) => (
+                  <div key={sz}>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">
+                      Precio {sz} (L)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={editItem.precios?.[sz] || 0}
+                      onChange={(e) =>
+                        setEditItem({
+                          ...editItem,
+                          precios: { ...editItem.precios, [sz]: Number(e.target.value) },
+                        })
+                      }
+                      className="w-full px-2.5 py-2 text-xs rounded-xl border border-gray-300"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">
+                Enlace de foto (opcional)
+              </label>
+              <input
+                type="url"
+                value={editItem.imagen || ''}
+                onChange={(e) => setEditItem({ ...editItem, imagen: e.target.value })}
+                placeholder="https://..."
+                className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300"
+              />
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditItem(null)}
+                className="flex-1 py-2.5 rounded-xl bg-gray-100 text-xs font-bold text-gray-700"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="flex-1 py-2.5 rounded-xl bg-[#1B4332] text-white text-xs font-bold"
+              >
+                Guardar y publicar en vivo
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* QR & Cloud Connection Modal */}
       {showQrModal && (
@@ -2712,7 +3779,7 @@ export default function App() {
             {connectedApp1Link ? (
               <div className="bg-[#F8F6F2] border border-stone-200 rounded-2xl p-4 text-center space-y-3">
                 <p className="text-xs font-bold text-gray-800">
-                  Escanea este QR desde el celular para pedir en vivo:
+                  Escanea este QR desde el celular para abrir el Menú en vivo:
                 </p>
                 <img
                   src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(connectedApp1Link)}`}
@@ -2756,15 +3823,20 @@ export default function App() {
         </div>
       )}
 
-      {/* Print Ticket Modal */}
+      {/* Print Ticket Modal (with Official Logo & +504 9580-0389) */}
       {ticketOrder && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl space-y-4">
             <div id="ticket-imprimible" className="font-mono text-xs space-y-2 text-gray-900">
-              <div className="text-center border-b border-dashed border-gray-400 pb-2">
+              <div className="text-center border-b border-dashed border-gray-400 pb-2.5">
+                <img
+                  src="/logo-arte-y-pizza.jpg"
+                  alt="Arte y Pizza"
+                  className="w-16 h-16 object-contain mx-auto mb-1"
+                />
                 <div className="font-bold text-sm">ARTE Y PIZZA</div>
                 <div>"El secreto del arte está en tu paladar"</div>
-                <div>Tegucigalpa, Honduras</div>
+                <div>Tegucigalpa, Honduras · Tel: {TELEFONO_EMPRESA}</div>
               </div>
               <div className="space-y-0.5">
                 <div>Orden: #{ticketOrder.id}</div>
@@ -2938,7 +4010,7 @@ export default function App() {
               type="text"
               value={ncPago}
               onChange={(e) => setNcPago(e.target.value)}
-              placeholder="Condición de pago (ej. Contado / Crédito 1 semana)"
+              placeholder="Condición de pago"
               className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300"
             />
             <button
@@ -2954,7 +4026,7 @@ export default function App() {
                       telefono: ncTel.trim(),
                       direccion: ncDir.trim() || 'Tegucigalpa',
                       rtn: ncRtn.trim(),
-                      condicionPago: ncPago.trim() || 'Contado',
+                      condicionPago: ncPago.trim() || 'Efectivo',
                       notas: [`Registrado por ${sesion.nombre}`],
                     },
                     ...prev.clientes,
