@@ -398,7 +398,7 @@ export default function App() {
     const recentlyWrote = Date.now() - lastWriteTsRef.current < 1800;
 
     try {
-      const res = await fetch(`${fbUrl}.json`);
+      const res = await fetch(`${fbUrl}/.json`, { cache: 'no-store' });
       if (!res.ok) {
         setSyncOk(false);
         return;
