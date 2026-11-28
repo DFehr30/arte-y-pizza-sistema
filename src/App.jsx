@@ -18,6 +18,8 @@ import {
   CheckCircle2,
   X,
   Lock,
+  Database,
+  Calendar,
 } from 'lucide-react';
 import {
   DEFAULT_FIREBASE_URL,
@@ -32,7 +34,11 @@ import {
   DEFAULT_COBRANZA,
   DEFAULT_FALLAS,
   DEFAULT_ENCUESTAS,
+  DEFAULT_RECLAMOS,
+  OPCIONES_REGALIA,
   cleanDbUrl,
+  calcularCajasPorOrden,
+  evaluarCartera,
 } from './data/initialData';
 import MenuPromosView from './components/MenuPromosView';
 import CajaView from './components/CajaView';
@@ -44,10 +50,12 @@ import {
   CobrosView,
 } from './components/ClientesInventarioCobrosView';
 import ResumenView from './components/ResumenView';
+import AgendaView from './components/AgendaView';
 
 const NAV_ITEMS = [
   { id: 'resumen', label: 'Resumen', icon: LayoutDashboard },
   { id: 'caja', label: 'Caja', icon: ShoppingCart },
+  { id: 'agenda', label: 'Agenda', icon: Calendar },
   { id: 'menu_promos', label: 'Menú y Promos', icon: Tag },
   { id: 'cocina', label: 'Cocina', icon: ChefHat },
   { id: 'despacho', label: 'Despacho', icon: Truck },
@@ -56,6 +64,17 @@ const NAV_ITEMS = [
   { id: 'inventario', label: 'Inventario', icon: Package },
   { id: 'cobros', label: 'Cobros', icon: CreditCard },
 ];
+
+const FB_NODES = {
+  ORDERS_INTERNAL: 'ordenes_internas',
+  CLIENTES: 'clientes',
+  INVENTARIO: 'inventario',
+  COBRANZA: 'cobranza',
+  FALLAS: 'fallas',
+  RECLAMOS: 'reclamos_crm',
+  LIMPIEZA: 'limpieza_turno',
+  CIERRES: 'cierres_caja',
+};
 
 function loadLS(key, fallback) {
   try {
@@ -93,8 +112,14 @@ function playBellTone() {
   } catch {}
 }
 
+function toArray(val) {
+  if (!val) return null;
+  if (Array.isArray(val)) return val.filter(Boolean);
+  if (typeof val === 'object') return Object.values(val).filter(Boolean);
+  return null;
+}
+
 export default function App() {
-  // Active user / role (default: Gerencia ready to use, or switch anytime)
   const [activeRole, setActiveRole] = useState(ROLES_DEMO[0]);
   const [activeTab, setActiveTab] = useState(ROLES_DEMO[0].defaultTab);
   const [showRoleModal, setShowRoleModal] = useState(false);
@@ -102,7 +127,6 @@ export default function App() {
   const [loginPass, setLoginPass] = useState('');
   const [loginError, setLoginError] = useState('');
 
-  // Firebase live connection (pre-configured by default!)
   const [fbUrl, setFbUrl] = useState(() => {
     try {
       const saved = cleanDbUrl(localStorage.getItem(LS_KEYS.FB_URL) || '');
@@ -121,9 +145,10 @@ export default function App() {
   const [showConfig, setShowConfig] = useState(false);
   const [tempFbUrl, setTempFbUrl] = useState(fbUrl);
   const [syncOk, setSyncOk] = useState(false);
+  const [lastSyncTime, setLastSyncTime] = useState('');
   const [sonidoActivo, setSonidoActivo] = useState(true);
 
-  // Core operational states
+  // Core operational states (cached locally + 100% synced in Firebase!)
   const [catalogo, setCatalogo] = useState(() => loadLS(LS_KEYS.CATALOGO, DEFAULT_CATALOGO));
   const [pedidosOnline, setPedidosOnline] = useState(() => loadLS(LS_KEYS.ORDERS_ONLINE, []));
   const [ordenesInternas, setOrdenesInternas] = useState(() =>
@@ -136,29 +161,47 @@ export default function App() {
   const [cobranza, setCobranza] = useState(() => loadLS(LS_KEYS.COBRANZA, DEFAULT_COBRANZA));
   const [fallas, setFallas] = useState(() => loadLS(LS_KEYS.FALLAS, DEFAULT_FALLAS));
   const [encuestas, setEncuestas] = useState(() => loadLS(LS_KEYS.ENCUESTAS, DEFAULT_ENCUESTAS));
+  const [reclamos, setReclamos] = useState(() => loadLS(LS_KEYS.RECLAMOS, DEFAULT_RECLAMOS));
   const [limpieza, setLimpieza] = useState(() =>
     loadLS(LS_KEYS.LIMPIEZA, { mesas: false, utensilios: false, horno: false })
   );
+  const [cierresCaja, setCierresCaja] = useState(() => loadLS(LS_KEYS.CIERRES, []));
 
   const [toast, setToast] = useState(null);
   const prevOnlineCountRef = useRef(0);
   const initializedRef = useRef(false);
+  const lastWriteTsRef = useRef(0);
+  const seededNodesRef = useRef({});
+
+  // Latest state refs for seeding & safe callbacks
+  const stateRef = useRef({});
+  stateRef.current = {
+    ordenesInternas,
+    clientes,
+    inventario,
+    cobranza,
+    fallas,
+    reclamos,
+    limpieza,
+    cierresCaja,
+  };
 
   const showToast = useCallback((msg, type = 'success') => {
     setToast({ msg, type });
-    setTimeout(() => setToast(null), 3600);
+    setTimeout(() => setToast(null), 3800);
   }, []);
 
-  // Persist local state
+  // Keep localStorage cache mirrored
   useEffect(() => saveLS(LS_KEYS.ORDERS_INTERNAL, ordenesInternas), [ordenesInternas]);
   useEffect(() => saveLS(LS_KEYS.CLIENTES, clientes), [clientes]);
   useEffect(() => saveLS(LS_KEYS.INVENTARIO, inventario), [inventario]);
   useEffect(() => saveLS(LS_KEYS.COBRANZA, cobranza), [cobranza]);
   useEffect(() => saveLS(LS_KEYS.FALLAS, fallas), [fallas]);
   useEffect(() => saveLS(LS_KEYS.ENCUESTAS, encuestas), [encuestas]);
+  useEffect(() => saveLS(LS_KEYS.RECLAMOS, reclamos), [reclamos]);
   useEffect(() => saveLS(LS_KEYS.LIMPIEZA, limpieza), [limpieza]);
+  useEffect(() => saveLS(LS_KEYS.CIERRES, cierresCaja), [cierresCaja]);
 
-  // Escape key closes top modals
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') {
@@ -178,61 +221,280 @@ export default function App() {
     } catch {}
   }, []);
 
-  // Live poll from Firebase (orders + surveys + catalog)
-  const syncFromFirebase = useCallback(async () => {
-    if (!fbUrl) return;
-    try {
-      const [resOrders, resEncuestas, resCat] = await Promise.all([
-        fetch(`${fbUrl}/pedidos_online.json`),
-        fetch(`${fbUrl}/encuestas_v3.json`),
-        fetch(`${fbUrl}/catalogo_menu_v3.json`),
-      ]);
-
-      if (resOrders.ok) {
-        const data = await resOrders.json();
-        const list = data ? Object.values(data).filter(Boolean) : [];
-        list.sort((a, b) => (b.creadoEn || 0) - (a.creadoEn || 0));
-
-        const pendingCount = list.filter((o) => o.estado === 'por_revisar').length;
-        if (initializedRef.current && pendingCount > prevOnlineCountRef.current) {
-          if (sonidoActivo) playBellTone();
-          showToast('¡Nuevo pedido recibido desde el Menú del cliente!');
+  // Generic helper: push any node directly to Firebase Realtime Database
+  const pushFirebaseNode = useCallback(
+    async (nodeName, payload) => {
+      lastWriteTsRef.current = Date.now();
+      broadcastChange(nodeName);
+      if (!fbUrl) return;
+      try {
+        const res = await fetch(`${fbUrl}/${nodeName}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          setSyncOk(true);
+          setLastSyncTime(
+            new Date().toLocaleTimeString('es-HN', {
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+            })
+          );
         }
-        prevOnlineCountRef.current = pendingCount;
-        initializedRef.current = true;
-
-        setPedidosOnline(list);
-        saveLS(LS_KEYS.ORDERS_ONLINE, list);
-        setSyncOk(true);
-      } else {
+      } catch {
         setSyncOk(false);
       }
+    },
+    [fbUrl, broadcastChange]
+  );
 
-      if (resEncuestas.ok) {
-        const encData = await resEncuestas.json();
-        if (encData) {
-          const remoteList = Object.values(encData).filter(Boolean);
-          setEncuestas((prev) => {
-            const byId = {};
-            [...prev, ...remoteList].forEach((e) => {
-              if (e && e.orderId) byId[e.orderId] = e;
-            });
-            return Object.values(byId).sort((a, b) => (b.creadoEn || 0) - (a.creadoEn || 0));
-          });
-        }
+  // Updaters that write BOTH local state + Firebase immediately
+  const updateOrdenesInternas = useCallback(
+    (updater) => {
+      setOrdenesInternas((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        pushFirebaseNode(FB_NODES.ORDERS_INTERNAL, next);
+        return next;
+      });
+    },
+    [pushFirebaseNode]
+  );
+
+  const updateClientes = useCallback(
+    (updater) => {
+      setClientes((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        pushFirebaseNode(FB_NODES.CLIENTES, next);
+        return next;
+      });
+    },
+    [pushFirebaseNode]
+  );
+
+  const updateInventario = useCallback(
+    (updater) => {
+      setInventario((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        pushFirebaseNode(FB_NODES.INVENTARIO, next);
+        return next;
+      });
+    },
+    [pushFirebaseNode]
+  );
+
+  const updateCobranza = useCallback(
+    (updater) => {
+      setCobranza((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        pushFirebaseNode(FB_NODES.COBRANZA, next);
+        return next;
+      });
+    },
+    [pushFirebaseNode]
+  );
+
+  const updateFallas = useCallback(
+    (updater) => {
+      setFallas((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        pushFirebaseNode(FB_NODES.FALLAS, next);
+        return next;
+      });
+    },
+    [pushFirebaseNode]
+  );
+
+  const updateReclamos = useCallback(
+    (updater) => {
+      setReclamos((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        pushFirebaseNode(FB_NODES.RECLAMOS, next);
+        return next;
+      });
+    },
+    [pushFirebaseNode]
+  );
+
+  const updateCierresCaja = useCallback(
+    (updater) => {
+      setCierresCaja((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        pushFirebaseNode(FB_NODES.CIERRES, next);
+        return next;
+      });
+    },
+    [pushFirebaseNode]
+  );
+
+  const updateLimpieza = useCallback(
+    (updater) => {
+      setLimpieza((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        pushFirebaseNode(FB_NODES.LIMPIEZA, next);
+        return next;
+      });
+    },
+    [pushFirebaseNode]
+  );
+
+  // Full 100% Firebase sync (single root read = 1 fast HTTP request instead of 10!)
+  const syncFromFirebase = useCallback(async () => {
+    if (!fbUrl) return;
+    // Skip overwriting UI if we just wrote within the last 1.8s
+    const recentlyWrote = Date.now() - lastWriteTsRef.current < 1800;
+
+    try {
+      const res = await fetch(`${fbUrl}.json`);
+      if (!res.ok) {
+        setSyncOk(false);
+        return;
+      }
+      const root = (await res.json()) || {};
+      setSyncOk(true);
+      setLastSyncTime(
+        new Date().toLocaleTimeString('es-HN', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        })
+      );
+
+      // 1. Online Orders (from App 1)
+      const onlineList = toArray(root.pedidos_online) || [];
+      onlineList.sort((a, b) => (b.creadoEn || 0) - (a.creadoEn || 0));
+      const pendingCount = onlineList.filter((o) => o.estado === 'por_revisar').length;
+      if (initializedRef.current && pendingCount > prevOnlineCountRef.current) {
+        if (sonidoActivo) playBellTone();
+        showToast('¡Nuevo pedido recibido desde el Menú del cliente!');
+      }
+      prevOnlineCountRef.current = pendingCount;
+      initializedRef.current = true;
+      setPedidosOnline(onlineList);
+      saveLS(LS_KEYS.ORDERS_ONLINE, onlineList);
+
+      // 2. Catalog (shared with App 1)
+      const remoteCat = toArray(root.catalogo_menu_v3);
+      if (remoteCat && remoteCat.length > 0 && !recentlyWrote) {
+        setCatalogo(remoteCat);
+        saveLS(LS_KEYS.CATALOGO, remoteCat);
       }
 
-      if (resCat.ok) {
-        const remoteCat = await resCat.json();
-        if (Array.isArray(remoteCat) && remoteCat.length > 0) {
-          setCatalogo(remoteCat);
-          saveLS(LS_KEYS.CATALOGO, remoteCat);
+      // 3. Surveys (from App 1) + Auto-create CRM Reclamos for 1-3 star ratings
+      const remoteEnc = toArray(root.encuestas_v3) || [];
+      let mergedEncuestas = [];
+      setEncuestas((prev) => {
+        const byId = {};
+        [...prev, ...remoteEnc].forEach((e) => {
+          if (e && e.orderId) byId[e.orderId] = e;
+        });
+        mergedEncuestas = Object.values(byId).sort((a, b) => (b.creadoEn || 0) - (a.creadoEn || 0));
+        return mergedEncuestas;
+      });
+
+      if (recentlyWrote) return;
+
+      // 4. Sync or Seed all internal App 2 nodes in Firebase
+      const syncOrSeedArray = (nodeKey, remoteVal, setter, fallbackCurrent) => {
+        const arr = toArray(remoteVal);
+        if (arr !== null) {
+          setter(arr);
+        } else if (!seededNodesRef.current[nodeKey]) {
+          seededNodesRef.current[nodeKey] = true;
+          pushFirebaseNode(nodeKey, fallbackCurrent);
         }
+      };
+
+      syncOrSeedArray(
+        FB_NODES.ORDERS_INTERNAL,
+        root[FB_NODES.ORDERS_INTERNAL],
+        setOrdenesInternas,
+        stateRef.current.ordenesInternas
+      );
+      syncOrSeedArray(
+        FB_NODES.CLIENTES,
+        root[FB_NODES.CLIENTES],
+        setClientes,
+        stateRef.current.clientes
+      );
+      syncOrSeedArray(
+        FB_NODES.INVENTARIO,
+        root[FB_NODES.INVENTARIO],
+        setInventario,
+        stateRef.current.inventario
+      );
+      syncOrSeedArray(
+        FB_NODES.COBRANZA,
+        root[FB_NODES.COBRANZA],
+        setCobranza,
+        stateRef.current.cobranza
+      );
+      syncOrSeedArray(
+        FB_NODES.FALLAS,
+        root[FB_NODES.FALLAS],
+        setFallas,
+        stateRef.current.fallas
+      );
+      syncOrSeedArray(
+        FB_NODES.CIERRES,
+        root[FB_NODES.CIERRES],
+        setCierresCaja,
+        stateRef.current.cierresCaja
+      );
+
+      // Limpieza (object)
+      if (root[FB_NODES.LIMPIEZA] && typeof root[FB_NODES.LIMPIEZA] === 'object') {
+        setLimpieza(root[FB_NODES.LIMPIEZA]);
+      } else if (!seededNodesRef.current[FB_NODES.LIMPIEZA]) {
+        seededNodesRef.current[FB_NODES.LIMPIEZA] = true;
+        pushFirebaseNode(FB_NODES.LIMPIEZA, stateRef.current.limpieza);
+      }
+
+      // Reclamos CRM + automatic ticket generation for any 1-3 star survey
+      const remoteRec = toArray(root[FB_NODES.RECLAMOS]);
+      const baseRec = remoteRec !== null ? remoteRec : stateRef.current.reclamos;
+      const existingOrderIds = new Set(baseRec.map((r) => r.orderId));
+      const newTickets = [];
+
+      remoteEnc.forEach((enc) => {
+        if (enc && enc.orderId && Number(enc.estrellas) <= 3 && !existingOrderIds.has(enc.orderId)) {
+          existingOrderIds.add(enc.orderId);
+          newTickets.push({
+            id: `REC-${enc.orderId}`,
+            orderId: enc.orderId,
+            cliente: enc.cliente || 'Cliente Menú Web',
+            estrellas: Number(enc.estrellas),
+            comentario: enc.comentario || 'Calificación baja recibida desde encuesta posventa.',
+            fecha: enc.fecha || new Date().toLocaleDateString('es-HN'),
+            hora: enc.hora || new Date().toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' }),
+            estado: 'Pendiente',
+            regalia: '',
+            notasResolucion: '',
+            atendidoPor: '',
+            creadoEn: enc.creadoEn || Date.now(),
+          });
+        }
+      });
+
+      if (newTickets.length > 0) {
+        const combined = [...newTickets, ...baseRec];
+        setReclamos(combined);
+        pushFirebaseNode(FB_NODES.RECLAMOS, combined);
+        showToast(
+          `Nuevo reclamo CRM automático por calificación baja (${newTickets[0].estrellas} ★)`,
+          'warning'
+        );
+      } else if (remoteRec !== null) {
+        setReclamos(remoteRec);
+      } else if (!seededNodesRef.current[FB_NODES.RECLAMOS]) {
+        seededNodesRef.current[FB_NODES.RECLAMOS] = true;
+        pushFirebaseNode(FB_NODES.RECLAMOS, stateRef.current.reclamos);
       }
     } catch {
       setSyncOk(false);
     }
-  }, [fbUrl, sonidoActivo, showToast]);
+  }, [fbUrl, sonidoActivo, showToast, pushFirebaseNode]);
 
   useEffect(() => {
     syncFromFirebase();
@@ -250,10 +512,10 @@ export default function App() {
     };
   }, [syncFromFirebase]);
 
-  // Helper to patch online order in Firebase + local state
   const patchOnlineOrder = useCallback(
     async (onlineId, patch) => {
       if (!onlineId) return;
+      lastWriteTsRef.current = Date.now();
       setPedidosOnline((prev) => {
         const next = prev.map((o) => (o.id === onlineId ? { ...o, ...patch } : o));
         saveLS(LS_KEYS.ORDERS_ONLINE, next);
@@ -273,9 +535,9 @@ export default function App() {
     [fbUrl, broadcastChange]
   );
 
-  // Save & publish catalog live to Firebase
   const handleSaveCatalogo = useCallback(
     async (nextCatalogo, toastMsg) => {
+      lastWriteTsRef.current = Date.now();
       setCatalogo(nextCatalogo);
       saveLS(LS_KEYS.CATALOGO, nextCatalogo);
       broadcastChange('catalogo_update');
@@ -304,35 +566,42 @@ export default function App() {
     return maxNum + 1;
   }, [ordenesInternas]);
 
-  const maybeAddCobranza = useCallback((orden) => {
-    const canal = (orden.canal || '').toLowerCase();
-    const metodo = (orden.metodoPago || '').toLowerCase();
-    if (
-      canal.includes('crédito') ||
-      canal.includes('mayorista') ||
-      canal.includes('pedidosya') ||
-      metodo.includes('crédito')
-    ) {
-      const plazo = canal.includes('mayorista')
-        ? '2 a 6 semanas'
-        : canal.includes('pedidosya')
-        ? '2 semanas'
-        : '1 semana';
-      setCobranza((prev) => [
-        {
-          id: `CXC-${Date.now()}`,
-          cliente: orden.cliente,
-          canal: orden.canal,
-          factura: `ORD-${orden.numero}`,
-          monto: Number(orden.total || 0),
-          plazo,
-          vencimiento: 'Según convenio',
-          estado: canal.includes('pedidosya') ? 'Por liquidar' : 'Pendiente',
-        },
-        ...prev,
-      ]);
-    }
-  }, []);
+  const maybeAddCobranza = useCallback(
+    (orden) => {
+      const canal = (orden.canal || '').toLowerCase();
+      const metodo = (orden.metodoPago || '').toLowerCase();
+      if (
+        canal.includes('crédito') ||
+        canal.includes('mayorista') ||
+        canal.includes('pedidosya') ||
+        metodo.includes('crédito')
+      ) {
+        const diasPlazo = canal.includes('mayorista') ? 21 : canal.includes('pedidosya') ? 14 : 7;
+        const dueDate = new Date(Date.now() + diasPlazo * 86400000);
+        const plazo = canal.includes('mayorista')
+          ? '2 a 6 semanas'
+          : canal.includes('pedidosya')
+          ? '2 semanas'
+          : '1 semana';
+        updateCobranza((prev) => [
+          {
+            id: `CXC-${Date.now()}`,
+            cliente: orden.cliente,
+            canal: orden.canal,
+            telefono: orden.telefono || '',
+            factura: `ORD-${orden.numero}`,
+            monto: Number(orden.total || 0),
+            plazo,
+            fechaVencimiento: dueDate.toISOString().slice(0, 10),
+            vencimiento: dueDate.toLocaleDateString('es-HN'),
+            estado: canal.includes('pedidosya') ? 'Por liquidar' : 'Pendiente',
+          },
+          ...prev,
+        ]);
+      }
+    },
+    [updateCobranza]
+  );
 
   // ==================== HANDLERS ====================
   const handleAprobarOnline = async (order, refValidada) => {
@@ -361,19 +630,20 @@ export default function App() {
       total: Number(order.total || 0),
       estado: 'en_cocina',
       creadoEn: Date.now(),
+      cajasDescontadas: false,
       hora: now.toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' }),
       fecha: now.toLocaleDateString('es-HN'),
       motorista: '',
     };
 
-    setOrdenesInternas((prev) => [internalOrder, ...prev]);
+    updateOrdenesInternas((prev) => [internalOrder, ...prev]);
     maybeAddCobranza(internalOrder);
     await patchOnlineOrder(order.id, {
       estado: 'en_cocina',
       numeroInterno: num,
       referenciaPago: refValidada || order.referenciaPago || '',
     });
-    showToast(`Pedido ${order.id} aprobado como Orden #${num} y enviado a cocina`);
+    showToast(`Pedido ${order.id} aprobado como Orden #${num} y guardado en Firebase`);
   };
 
   const handleCorregirOnline = async (order) => {
@@ -399,18 +669,19 @@ export default function App() {
       onlineId: null,
       estado: 'en_cocina',
       creadoEn: Date.now(),
+      cajasDescontadas: false,
       hora: now.toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' }),
       fecha: now.toLocaleDateString('es-HN'),
       motorista: '',
     };
-    setOrdenesInternas((prev) => [internalOrder, ...prev]);
+    updateOrdenesInternas((prev) => [internalOrder, ...prev]);
     maybeAddCobranza(internalOrder);
-    showToast(`Orden #${num} facturada y enviada a cocina`);
+    showToast(`Orden #${num} facturada y sincronizada en Firebase`);
   };
 
   const handleCancelarInterna = async (orderId, motivo) => {
     const target = ordenesInternas.find((o) => o.id === orderId);
-    setOrdenesInternas((prev) =>
+    updateOrdenesInternas((prev) =>
       prev.map((o) =>
         o.id === orderId ? { ...o, estado: 'cancelado', motivoCancelacion: motivo } : o
       )
@@ -425,20 +696,56 @@ export default function App() {
   };
 
   const handleToggleLimpieza = (key, val) => {
-    setLimpieza((prev) => ({ ...prev, [key]: val }));
+    updateLimpieza((prev) => ({ ...prev, [key]: val }));
   };
 
+  // BPM: Mark ready + record real cocina cycle time + auto-deduct boxes from Firebase inventory
   const handleMarcarListo = async (orden) => {
-    setOrdenesInternas((prev) =>
-      prev.map((o) => (o.id === orden.id ? { ...o, estado: 'listo' } : o))
+    const nowMs = Date.now();
+    const tiempoCocinaMin = orden.creadoEn
+      ? Math.max(1, Math.round((nowMs - orden.creadoEn) / 60000))
+      : 10;
+
+    let descuentoTxt = '';
+    if (!orden.cajasDescontadas) {
+      const { cajas8, cajas1012 } = calcularCajasPorOrden(orden.items);
+      if (cajas8 > 0 || cajas1012 > 0) {
+        updateInventario((prev) =>
+          prev.map((inv) => {
+            if (inv.id === 'inv_5' && cajas8 > 0) {
+              return { ...inv, stock: Math.max(0, Number(inv.stock) - cajas8) };
+            }
+            if (inv.id === 'inv_6' && cajas1012 > 0) {
+              return { ...inv, stock: Math.max(0, Number(inv.stock) - cajas1012) };
+            }
+            return inv;
+          })
+        );
+        const parts = [];
+        if (cajas8 > 0) parts.push(`-${cajas8} caja(s) 8"`);
+        if (cajas1012 > 0) parts.push(`-${cajas1012} caja(s) 10"/12"`);
+        descuentoTxt = ` · Inventario: ${parts.join(', ')}`;
+      }
+    }
+
+    updateOrdenesInternas((prev) =>
+      prev.map((o) =>
+        o.id === orden.id
+          ? {
+              ...o,
+              estado: 'listo',
+              listoEn: nowMs,
+              tiempoCocinaMin,
+              cajasDescontadas: true,
+            }
+          : o
+      )
     );
     if (orden.onlineId) {
       await patchOnlineOrder(orden.onlineId, { estado: 'listo' });
     }
     showToast(
-      orden.modalidadEntrega === 'recoger'
-        ? `Orden #${orden.numero} lista para recoger en local`
-        : `Orden #${orden.numero} enviada a Despacho`
+      `Orden #${orden.numero} lista (${tiempoCocinaMin} min en cocina)${descuentoTxt}`
     );
   };
 
@@ -450,14 +757,17 @@ export default function App() {
       hora: now.toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' }),
       ...fallaData,
     };
-    setFallas((prev) => [entry, ...prev]);
-    showToast(`Falla registrada: ${fallaData.causa}`, 'warning');
+    updateFallas((prev) => [entry, ...prev]);
+    showToast(`Falla registrada en Firebase: ${fallaData.causa}`, 'warning');
   };
 
   const handleAsignarMotorista = async (orden, motorista) => {
-    setOrdenesInternas((prev) =>
+    const nowMs = Date.now();
+    updateOrdenesInternas((prev) =>
       prev.map((o) =>
-        o.id === orden.id ? { ...o, estado: 'en_camino', motorista } : o
+        o.id === orden.id
+          ? { ...o, estado: 'en_camino', motorista, despachadoEn: nowMs }
+          : o
       )
     );
     if (orden.onlineId) {
@@ -467,46 +777,80 @@ export default function App() {
   };
 
   const handleEntregarEnLocal = async (orden) => {
-    setOrdenesInternas((prev) =>
+    const nowMs = Date.now();
+    const tiempoEntregaMin = orden.listoEn
+      ? Math.max(1, Math.round((nowMs - orden.listoEn) / 60000))
+      : 2;
+    const tiempoTotalMin = orden.creadoEn
+      ? Math.max(1, Math.round((nowMs - orden.creadoEn) / 60000))
+      : tiempoEntregaMin;
+
+    updateOrdenesInternas((prev) =>
       prev.map((o) =>
         o.id === orden.id
-          ? { ...o, estado: 'entregado', recibioPor: `${orden.cliente} (En local)` }
+          ? {
+              ...o,
+              estado: 'entregado',
+              entregadoEn: nowMs,
+              tiempoEntregaMin,
+              tiempoTotalMin,
+              recibioPor: `${orden.cliente} (En local)`,
+            }
           : o
       )
     );
     if (orden.onlineId) {
       await patchOnlineOrder(orden.onlineId, { estado: 'entregado' });
     }
-    showToast(`Orden #${orden.numero} entregada en mostrador`);
+    showToast(`Orden #${orden.numero} entregada en mostrador (ciclo total: ${tiempoTotalMin} min)`);
   };
 
   const handleConfirmarEntrega = async (orden, { recibioPor, efectivoCobrado }) => {
-    setOrdenesInternas((prev) =>
+    const nowMs = Date.now();
+    const baseEntrega = orden.despachadoEn || orden.listoEn || orden.creadoEn;
+    const tiempoEntregaMin = baseEntrega
+      ? Math.max(1, Math.round((nowMs - baseEntrega) / 60000))
+      : 15;
+    const tiempoTotalMin = orden.creadoEn
+      ? Math.max(1, Math.round((nowMs - orden.creadoEn) / 60000))
+      : tiempoEntregaMin;
+
+    updateOrdenesInternas((prev) =>
       prev.map((o) =>
         o.id === orden.id
-          ? { ...o, estado: 'entregado', recibioPor, efectivoCobrado }
+          ? {
+              ...o,
+              estado: 'entregado',
+              entregadoEn: nowMs,
+              tiempoEntregaMin,
+              tiempoTotalMin,
+              recibioPor,
+              efectivoCobrado,
+            }
           : o
       )
     );
     if (orden.onlineId) {
       await patchOnlineOrder(orden.onlineId, { estado: 'entregado' });
     }
-    showToast(`Orden #${orden.numero} cerrada · Recibió: ${recibioPor}`);
+    showToast(
+      `Orden #${orden.numero} cerrada · Recibió: ${recibioPor} (ciclo: ${tiempoTotalMin} min)`
+    );
   };
 
   const handleAgregarCliente = (cli) => {
-    setClientes((prev) => [cli, ...prev]);
-    showToast(`Cliente "${cli.nombre}" agregado al directorio`);
+    updateClientes((prev) => [cli, ...prev]);
+    showToast(`Cliente "${cli.nombre}" guardado en Firebase`);
   };
 
   const handleEntradaInsumo = (item, { cantidad, buenEstado, motivoRechazo }) => {
     if (buenEstado) {
-      setInventario((prev) =>
+      updateInventario((prev) =>
         prev.map((i) =>
           i.id === item.id ? { ...i, stock: Number(i.stock) + Number(cantidad) } : i
         )
       );
-      showToast(`+${cantidad} ${item.unidad} sumados a ${item.nombre}`);
+      showToast(`+${cantidad} ${item.unidad} sumados a ${item.nombre} en Firebase`);
     } else {
       handleReportarFalla({
         orden: 'Inventario',
@@ -518,7 +862,7 @@ export default function App() {
   };
 
   const handleSalidaInsumo = (item) => {
-    setInventario((prev) =>
+    updateInventario((prev) =>
       prev.map((i) =>
         i.id === item.id ? { ...i, stock: Math.max(0, Number(i.stock) - 1) } : i
       )
@@ -526,10 +870,64 @@ export default function App() {
   };
 
   const handleMarcarPagado = (cxcId) => {
-    setCobranza((prev) =>
+    updateCobranza((prev) =>
       prev.map((c) => (c.id === cxcId ? { ...c, estado: 'Pagado' } : c))
     );
-    showToast('Pago / liquidación registrado');
+    showToast('Pago / liquidación actualizado en Firebase');
+  };
+
+  const handleRegistrarCierreCaja = (cierre) => {
+    updateCierresCaja((prev) => [cierre, ...prev]);
+    showToast('Cierre y arqueo de caja guardado en Firebase');
+  };
+
+  const handleToggleAnticipoEvento = (orderId) => {
+    updateOrdenesInternas((prev) =>
+      prev.map((o) =>
+        o.id === orderId
+          ? { ...o, eventoAnticipoPagado: !o.eventoAnticipoPagado }
+          : o
+      )
+    );
+    showToast('Estado de anticipo 50 % actualizado en Firebase');
+  };
+
+  // CRM Reclamos handlers
+  const handleActualizarReclamo = (recId, patch) => {
+    updateReclamos((prev) =>
+      prev.map((r) =>
+        r.id === recId
+          ? {
+              ...r,
+              ...patch,
+              atendidoPor: activeRole.puesto,
+              fechaCierre:
+                patch.estado === 'Resuelto' ? new Date().toLocaleDateString('es-HN') : r.fechaCierre || '',
+            }
+          : r
+      )
+    );
+    showToast('Seguimiento de reclamo/regalía guardado en Firebase');
+  };
+
+  const handleCrearReclamoManual = ({ cliente, orderId, estrellas, comentario, regalia }) => {
+    const now = new Date();
+    const rec = {
+      id: `REC-${Date.now()}`,
+      orderId,
+      cliente,
+      estrellas,
+      comentario,
+      fecha: now.toLocaleDateString('es-HN'),
+      hora: now.toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' }),
+      estado: 'Pendiente',
+      regalia: regalia || OPCIONES_REGALIA[0],
+      notasResolucion: '',
+      atendidoPor: activeRole.puesto,
+      creadoEn: Date.now(),
+    };
+    updateReclamos((prev) => [rec, ...prev]);
+    showToast(`Ticket CRM creado para ${cliente}`);
   };
 
   // Role switching
@@ -571,7 +969,6 @@ export default function App() {
     } catch {}
   };
 
-  // Badges on navigation tabs
   const badges = useMemo(() => {
     const onlinePending = pedidosOnline.filter((o) =>
       ['por_revisar', 'correccion'].includes(o.estado)
@@ -579,13 +976,19 @@ export default function App() {
     const cocinaCount = ordenesInternas.filter((o) => o.estado === 'en_cocina').length;
     const despachoCount = ordenesInternas.filter((o) => o.estado === 'listo').length;
     const motoristaCount = ordenesInternas.filter((o) => o.estado === 'en_camino').length;
+    const reclamosPend = reclamos.filter((r) => r.estado !== 'Resuelto').length;
+    const agendaCount = ordenesInternas.filter((o) => o.estado !== 'cancelado' && o.esProgramado).length;
+    const vencidasCount = cobranza.filter((c) => c.estado !== 'Pagado' && evaluarCartera(c).nivel === 'vencida').length;
     return {
+      resumen: reclamosPend,
       caja: onlinePending,
+      agenda: agendaCount,
       cocina: cocinaCount,
       despacho: despachoCount,
       motorista: motoristaCount,
+      cobros: vencidasCount,
     };
-  }, [pedidosOnline, ordenesInternas]);
+  }, [pedidosOnline, ordenesInternas, reclamos, cobranza]);
 
   const allowedNavItems = useMemo(
     () => NAV_ITEMS.filter((item) => activeRole.tabs.includes(item.id)),
@@ -606,8 +1009,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Top Header Bar with Active Role Badge + Cambiar Usuario */}
-      <header className="sticky top-0 z-30 bg-white border-b border-stone-200 shadow-2xs">
+      {/* Top Header Bar */}
+      <header className="sticky top-0 z-30 bg-white border-b border-stone-200 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <img
@@ -616,7 +1019,7 @@ export default function App() {
               className="w-10 h-10 rounded-full object-contain border border-stone-200 bg-white p-0.5 shrink-0"
             />
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="font-black text-base text-gray-900 leading-tight truncate">
                   Sistema Arte y Pizza
                 </h1>
@@ -628,16 +1031,16 @@ export default function App() {
                   }`}
                 >
                   {syncOk ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-                  {syncOk ? 'En vivo' : 'Conectando...'}
+                  {syncOk ? 'En vivo · Firebase 100%' : 'Conectando...'}
                 </span>
               </div>
               <p className="text-[11px] text-gray-500 truncate">
                 "El secreto del arte está en tu paladar" · Tel/WA: {TELEFONO_VISIBLE}
+                {lastSyncTime ? ` · Sync: ${lastSyncTime}` : ''}
               </p>
             </div>
           </div>
 
-          {/* Right: Active Role Badge + Switch User + Refresh + Settings */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="px-3 py-1.5 rounded-xl bg-[#F8F6F2] border border-stone-200 text-xs flex items-center gap-2">
               <UserCheck className="w-4 h-4 text-[#1B4332] shrink-0" />
@@ -653,7 +1056,7 @@ export default function App() {
                 setLoginError('');
                 setShowRoleModal(true);
               }}
-              className="px-3 py-2 rounded-xl bg-[#8B261D] hover:bg-[#731F17] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition"
+              className="px-3 py-2 rounded-xl bg-[#8B261D] hover:bg-[#731F17] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition"
             >
               <LogOut className="w-3.5 h-3.5" />
               Cambiar usuario
@@ -662,7 +1065,7 @@ export default function App() {
             <button
               type="button"
               onClick={syncFromFirebase}
-              title="Sincronizar ahora"
+              title="Sincronizar ahora con Firebase"
               className="p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-gray-700"
             >
               <RefreshCw className="w-4 h-4" />
@@ -674,7 +1077,7 @@ export default function App() {
                 setTempFbUrl(fbUrl);
                 setShowConfig(true);
               }}
-              title="Configuración Firebase"
+              title="Base de datos Firebase (100% en la nube)"
               className="p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-gray-700"
             >
               <Settings className="w-4 h-4" />
@@ -695,7 +1098,7 @@ export default function App() {
                 onClick={() => setActiveTab(item.id)}
                 className={`px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 transition ${
                   active
-                    ? 'bg-[#1B4332] text-white shadow-xs'
+                    ? 'bg-[#1B4332] text-white shadow-sm'
                     : 'text-gray-700 hover:bg-stone-100'
                 }`}
               >
@@ -724,11 +1127,14 @@ export default function App() {
             pedidosOnline={pedidosOnline}
             fallas={fallas}
             encuestas={encuestas}
+            reclamos={reclamos}
             inventario={inventario}
             cobranza={cobranza}
             onNavigateTab={(tab) => {
               if (activeRole.tabs.includes(tab)) setActiveTab(tab);
             }}
+            onActualizarReclamo={handleActualizarReclamo}
+            onCrearReclamoManual={handleCrearReclamoManual}
             showToast={showToast}
           />
         )}
@@ -737,6 +1143,9 @@ export default function App() {
           <CajaView
             catalogo={catalogo}
             clientes={clientes}
+            cobranza={cobranza}
+            cierresCaja={cierresCaja}
+            activeRole={activeRole}
             pedidosOnline={pedidosOnline}
             ordenesInternas={ordenesInternas}
             sonidoActivo={sonidoActivo}
@@ -746,6 +1155,17 @@ export default function App() {
             onCancelarOnline={handleCancelarOnline}
             onCrearOrdenManual={handleCrearOrdenManual}
             onCancelarInterna={handleCancelarInterna}
+            onRegistrarCierreCaja={handleRegistrarCierreCaja}
+            showToast={showToast}
+          />
+        )}
+
+        {activeTab === 'agenda' && (
+          <AgendaView
+            ordenesInternas={ordenesInternas}
+            clientes={clientes}
+            onCrearProgramado={handleCrearOrdenManual}
+            onToggleAnticipoEvento={handleToggleAnticipoEvento}
             showToast={showToast}
           />
         )}
@@ -788,6 +1208,7 @@ export default function App() {
         {activeTab === 'clientes' && (
           <ClientesView
             clientes={clientes}
+            ordenesInternas={ordenesInternas}
             onAgregarCliente={handleAgregarCliente}
             showToast={showToast}
           />
@@ -806,7 +1227,7 @@ export default function App() {
         )}
       </main>
 
-      {/* ==================== SWITCH USER / ROLE MODAL ==================== */}
+      {/* Switch User Modal */}
       {showRoleModal && (
         <div
           onClick={() => setShowRoleModal(false)}
@@ -896,7 +1317,7 @@ export default function App() {
         </div>
       )}
 
-      {/* ==================== FIREBASE CONFIG MODAL ==================== */}
+      {/* Firebase 100% Cloud Modal */}
       {showConfig && (
         <div
           onClick={() => setShowConfig(false)}
@@ -908,21 +1329,29 @@ export default function App() {
           >
             <div className="flex items-center justify-between">
               <h3 className="font-extrabold text-gray-900 text-base flex items-center gap-2">
-                {syncOk ? (
-                  <Wifi className="w-4 h-4 text-emerald-600" />
-                ) : (
-                  <WifiOff className="w-4 h-4 text-amber-500" />
-                )}
-                Conexión Firebase en vivo
+                <Database className="w-4 h-4 text-[#1B4332]" />
+                Base de datos Firebase (100 % en la nube)
               </h3>
               <button onClick={() => setShowConfig(false)} className="text-gray-500">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <p className="text-xs text-gray-600">
-              Conectado por defecto al enlace oficial de Arte y Pizza para sincronizar pedidos,
-              menú, promociones y encuestas con la App 1.
+              Todos los módulos de Arte y Pizza se sincronizan en tiempo real en Firebase Realtime Database (multi-dispositivo e incógnito):
             </p>
+            <div className="bg-stone-50 border border-stone-200 rounded-xl p-3 text-[11px] font-mono text-gray-700 grid grid-cols-2 gap-1">
+              <span>/pedidos_online</span>
+              <span>/catalogo_menu_v3</span>
+              <span>/encuestas_v3</span>
+              <span>/ordenes_internas</span>
+              <span>/clientes</span>
+              <span>/inventario</span>
+              <span>/cobranza</span>
+              <span>/fallas</span>
+              <span>/reclamos_crm</span>
+              <span>/limpieza_turno</span>
+              <span>/cierres_caja</span>
+            </div>
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">
                 URL de Realtime Database

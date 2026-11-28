@@ -266,7 +266,7 @@ export default function MenuPromosView({
           <button
             type="button"
             onClick={openNewProduct}
-            className="px-3.5 py-2 rounded-xl bg-[#8B261D] hover:bg-[#731F17] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs"
+            className="px-3.5 py-2 rounded-xl bg-[#8B261D] hover:bg-[#731F17] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
           >
             <Plus className="w-4 h-4" />
             Nuevo producto / promo
@@ -381,7 +381,7 @@ export default function MenuPromosView({
                     onClick={() => setProductState(item, 'disponible')}
                     className={`px-2.5 py-1 rounded-lg transition ${
                       currentMode === 'disponible'
-                        ? 'bg-[#1B4332] text-white shadow-xs'
+                        ? 'bg-[#1B4332] text-white shadow-sm'
                         : 'text-gray-600 hover:text-gray-900'
                     }`}
                   >
@@ -392,7 +392,7 @@ export default function MenuPromosView({
                     onClick={() => setProductState(item, 'agotado')}
                     className={`px-2.5 py-1 rounded-lg transition ${
                       currentMode === 'agotado'
-                        ? 'bg-red-600 text-white shadow-xs'
+                        ? 'bg-red-600 text-white shadow-sm'
                         : 'text-gray-600 hover:text-gray-900'
                     }`}
                   >
@@ -403,7 +403,7 @@ export default function MenuPromosView({
                     onClick={() => setProductState(item, 'oculto')}
                     className={`px-2.5 py-1 rounded-lg transition flex items-center gap-1 ${
                       currentMode === 'oculto'
-                        ? 'bg-gray-800 text-white shadow-xs'
+                        ? 'bg-gray-800 text-white shadow-sm'
                         : 'text-gray-600 hover:text-gray-900'
                     }`}
                   >

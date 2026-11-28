@@ -160,7 +160,7 @@ export default function CocinaView({
             onClick={() => setSubTab('inmediatos')}
             className={`px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition ${
               subTab === 'inmediatos'
-                ? 'bg-[#8B261D] text-white shadow-xs'
+                ? 'bg-[#8B261D] text-white shadow-sm'
                 : 'bg-white text-gray-700 border border-stone-200 hover:bg-stone-50'
             }`}
           >
@@ -172,7 +172,7 @@ export default function CocinaView({
             onClick={() => setSubTab('programados')}
             className={`px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition ${
               subTab === 'programados'
-                ? 'bg-indigo-700 text-white shadow-xs'
+                ? 'bg-indigo-700 text-white shadow-sm'
                 : 'bg-white text-gray-700 border border-stone-200 hover:bg-stone-50'
             }`}
           >
@@ -233,7 +233,7 @@ export default function CocinaView({
             return (
               <div
                 key={orden.id}
-                className="bg-white rounded-2xl border border-stone-200 overflow-hidden shadow-xs flex flex-col justify-between"
+                className="bg-white rounded-2xl border border-stone-200 overflow-hidden shadow-sm flex flex-col justify-between"
               >
                 {/* Color-coded top bar */}
                 <div className={`h-2.5 w-full ${barClass}`} />
@@ -325,7 +325,7 @@ export default function CocinaView({
                   <button
                     type="button"
                     onClick={() => tryMarcarListo(orden)}
-                    className="w-full py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#143326] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-xs transition"
+                    className="w-full py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#143326] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-sm transition"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     {orden.modalidadEntrega === 'recoger'

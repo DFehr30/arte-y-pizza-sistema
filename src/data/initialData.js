@@ -14,6 +14,8 @@ export const LS_KEYS = {
   FALLAS: 'arte_y_pizza_fallas_v3',
   ENCUESTAS: 'arte_y_pizza_encuestas_v3',
   LIMPIEZA: 'arte_y_pizza_limpieza_v3',
+  RECLAMOS: 'arte_y_pizza_reclamos_crm_v31',
+  CIERRES: 'arte_y_pizza_cierres_caja_v32',
 };
 
 export const CHANNEL_NAME = 'arte_y_pizza_sync_v3';
@@ -63,7 +65,7 @@ export const ROLES_DEMO = [
     nombre: 'Francisco Javier Lanza',
     puesto: 'Gerente general',
     badge: 'Gerencia',
-    tabs: ['resumen', 'caja', 'menu_promos', 'cocina', 'despacho', 'motorista', 'clientes', 'inventario', 'cobros'],
+    tabs: ['resumen', 'caja', 'agenda', 'menu_promos', 'cocina', 'despacho', 'motorista', 'clientes', 'inventario', 'cobros'],
     defaultTab: 'resumen',
   },
   {
@@ -73,7 +75,7 @@ export const ROLES_DEMO = [
     nombre: 'Francisco Alejandro Lanza',
     puesto: 'Coordinador de operaciones y finanzas',
     badge: 'Operaciones',
-    tabs: ['resumen', 'caja', 'menu_promos', 'cocina', 'despacho', 'clientes', 'inventario', 'cobros'],
+    tabs: ['resumen', 'caja', 'agenda', 'menu_promos', 'cocina', 'despacho', 'clientes', 'inventario', 'cobros'],
     defaultTab: 'resumen',
   },
   {
@@ -83,7 +85,7 @@ export const ROLES_DEMO = [
     nombre: 'Sofía Hernández',
     puesto: 'Jefa de ventas (control de pedidos)',
     badge: 'Ventas / Caja',
-    tabs: ['caja', 'menu_promos', 'despacho', 'clientes', 'cobros'],
+    tabs: ['caja', 'agenda', 'menu_promos', 'despacho', 'clientes', 'cobros'],
     defaultTab: 'caja',
   },
   {
@@ -93,7 +95,7 @@ export const ROLES_DEMO = [
     nombre: 'Marco Antonio Cruz',
     puesto: 'Jefe de cocina',
     badge: 'Cocina',
-    tabs: ['cocina', 'inventario'],
+    tabs: ['cocina', 'agenda', 'inventario'],
     defaultTab: 'cocina',
   },
   {
@@ -385,6 +387,42 @@ export const DEFAULT_INVENTARIO = [
 const nowMs = Date.now();
 export const DEFAULT_ORDERS_INTERNAL = [
   {
+    id: 'ORD-107',
+    numero: 107,
+    onlineId: 'WEB-401',
+    canal: 'Particular',
+    modalidadEntrega: 'domicilio',
+    esProgramado: false,
+    cliente: 'Carlos Alberto Mendoza',
+    telefono: '+504 9580-0389',
+    direccion: 'Col. Florencia Norte, Casa #14',
+    rtn: '',
+    metodoPago: 'Efectivo',
+    referenciaPago: '',
+    pagoVerificado: true,
+    notas: 'Entregado a tiempo',
+    items: [
+      { nombre: 'Pepperoni de la Casa', tamano: '12"', cantidad: 1, precio: 315 },
+      { nombre: 'Margarita Artesanal', tamano: '8"', cantidad: 1, precio: 123 },
+    ],
+    subtotal: 438,
+    isv: 65.7,
+    total: 503.7,
+    estado: 'entregado',
+    creadoEn: nowMs - 85 * 60 * 1000,
+    listoEn: nowMs - 74 * 60 * 1000,
+    despachadoEn: nowMs - 71 * 60 * 1000,
+    entregadoEn: nowMs - 55 * 60 * 1000,
+    tiempoCocinaMin: 11,
+    tiempoEntregaMin: 16,
+    tiempoTotalMin: 30,
+    cajasDescontadas: true,
+    recibioPor: 'Carlos Alberto Mendoza',
+    hora: new Date(nowMs - 85 * 60 * 1000).toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' }),
+    fecha: new Date().toLocaleDateString('es-HN'),
+    motorista: 'Kevin Josué Mejía (Moto 01)',
+  },
+  {
     id: 'ORD-108',
     numero: 108,
     onlineId: null,
@@ -446,7 +484,7 @@ export const DEFAULT_ORDERS_INTERNAL = [
     canal: 'Centro educativo crédito',
     modalidadEntrega: 'domicilio',
     esProgramado: true,
-    fechaProgramada: '2026-12-01',
+    fechaProgramada: new Date(Date.now() + 1 * 86400000).toISOString().slice(0, 10),
     horaProgramada: '09:30',
     cliente: 'Escuela Bilingüe Del Valle',
     telefono: '+504 9580-0389',
@@ -468,6 +506,69 @@ export const DEFAULT_ORDERS_INTERNAL = [
     fecha: new Date().toLocaleDateString('es-HN'),
     motorista: '',
   },
+  {
+    id: 'ORD-111',
+    numero: 111,
+    onlineId: null,
+    canal: 'Evento en vivo',
+    modalidadEntrega: 'domicilio',
+    esProgramado: true,
+    fechaProgramada: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
+    horaProgramada: '18:00',
+    eventoTematica: 'Cumpleaños Tropical — Dorado y Verde',
+    eventoAnticipoPagado: true,
+    eventoAnticipoMonto: 4600,
+    cliente: 'Familia Morales (Evento Privado)',
+    telefono: '+504 9580-0389',
+    direccion: 'Salón Hacienda El Trapiche, Tegucigalpa',
+    rtn: '',
+    metodoPago: 'Anticipo 50% + Saldo',
+    referenciaPago: 'BAC-ANTICIPO-50',
+    pagoVerificado: true,
+    notas: 'Show cooking en vivo · Menú temático impreso en dorado y verde',
+    items: [
+      { nombre: 'Pepperoni de la Casa', tamano: '10"', cantidad: 20, precio: 235 },
+      { nombre: 'Margarita Artesanal', tamano: '10"', cantidad: 15, precio: 210 },
+    ],
+    subtotal: 7850,
+    isv: 1177.5,
+    total: 9027.5,
+    estado: 'en_cocina',
+    creadoEn: nowMs - 30 * 60 * 1000,
+    hora: '09:00',
+    fecha: new Date().toLocaleDateString('es-HN'),
+    motorista: '',
+  },
+  {
+    id: 'ORD-112',
+    numero: 112,
+    onlineId: null,
+    canal: 'Mayorista',
+    modalidadEntrega: 'domicilio',
+    esProgramado: true,
+    fechaProgramada: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10),
+    horaProgramada: '07:00',
+    cliente: 'Estaciones Uno / Tiendas Pronto',
+    telefono: '+504 2239-8800',
+    direccion: 'Centro de Distribución, Anillo Periférico',
+    rtn: '08019995123456',
+    metodoPago: 'Crédito (2-6 semanas)',
+    referenciaPago: '',
+    pagoVerificado: true,
+    notas: 'Lote congelado precocinado marca blanca (210 cajas) · Camión refrigerado',
+    items: [
+      { nombre: 'Pepperoni de la Casa', tamano: '10"', cantidad: 120, precio: 210 },
+      { nombre: 'Suprema Arte y Pizza', tamano: '10"', cantidad: 90, precio: 230 },
+    ],
+    subtotal: 45900,
+    isv: 6885,
+    total: 52785,
+    estado: 'en_cocina',
+    creadoEn: nowMs - 25 * 60 * 1000,
+    hora: '09:10',
+    fecha: new Date().toLocaleDateString('es-HN'),
+    motorista: '',
+  },
 ];
 
 export const DEFAULT_COBRANZA = [
@@ -475,30 +576,36 @@ export const DEFAULT_COBRANZA = [
     id: 'CXC-01',
     cliente: 'Escuela Bilingüe Del Valle',
     canal: 'Centro educativo crédito',
+    telefono: '+504 9580-0389',
     factura: 'FAC-001-0452',
     monto: 6238.75,
     plazo: '1 semana',
-    vencimiento: '05/12/2026',
+    fechaVencimiento: new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10),
+    vencimiento: new Date(Date.now() - 5 * 86400000).toLocaleDateString('es-HN'),
     estado: 'Pendiente',
   },
   {
     id: 'CXC-02',
     cliente: 'Estaciones Uno / Tiendas Pronto',
     canal: 'Mayorista',
+    telefono: '+504 2239-8800',
     factura: 'FAC-001-0439',
     monto: 48500.0,
     plazo: '2 a 6 semanas',
-    vencimiento: '18/12/2026',
+    fechaVencimiento: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10),
+    vencimiento: new Date(Date.now() + 2 * 86400000).toLocaleDateString('es-HN'),
     estado: 'Pendiente',
   },
   {
     id: 'CXC-03',
     cliente: 'Liquidación PedidosYa (Quincena)',
     canal: 'PedidosYa',
+    telefono: '+504 9580-0389',
     factura: 'LIQ-PY-11',
     monto: 9420.5,
     plazo: '2 semanas',
-    vencimiento: '02/12/2026',
+    fechaVencimiento: new Date(Date.now() + 8 * 86400000).toISOString().slice(0, 10),
+    vencimiento: new Date(Date.now() + 8 * 86400000).toLocaleDateString('es-HN'),
     estado: 'Por liquidar',
   },
 ];
@@ -686,6 +793,168 @@ export function imprimirTicketCliente(orden) {
   </body></html>`;
 
   const win = window.open('', '_blank', 'width=400,height=620');
+  if (win) {
+    win.document.write(html);
+    win.document.close();
+  }
+}
+
+export const OPCIONES_REGALIA = [
+  'Pizza personal (8") de cortesía en próximo pedido',
+  'Cupón 25% de descuento en próxima compra',
+  'Reposición inmediata sin costo',
+  'Bebida familiar (2L) de cortesía',
+  'Llamada de disculpa y seguimiento personalizado',
+];
+
+export const DEFAULT_RECLAMOS = [
+  {
+    id: 'REC-DEMO-1',
+    orderId: 'WEB-398',
+    cliente: 'Carlos Alberto Mendoza',
+    estrellas: 3,
+    comentario: 'La pizza llegó tibia porque tardó un poco el tráfico.',
+    fecha: new Date().toLocaleDateString('es-HN'),
+    hora: '11:45',
+    estado: 'Resuelto',
+    regalia: 'Cupón 25% de descuento en próxima compra',
+    notasResolucion: 'Se contactó por WhatsApp y se envió cupón para fin de semana.',
+    atendidoPor: 'Jefa de ventas (control de pedidos)',
+    creadoEn: Date.now() - 120 * 60 * 1000,
+  },
+];
+
+export function calcularCajasPorOrden(items) {
+  let cajas8 = 0;
+  let cajas1012 = 0;
+  (items || []).forEach((it) => {
+    const qty = Math.max(1, Number(it.cantidad || 1));
+    const nombre = (it.nombre || '').toLowerCase();
+    const tamano = (it.tamano || '').toLowerCase();
+
+    if (nombre.includes('2 pizzas personales')) {
+      cajas8 += qty * 2;
+    } else if (nombre.includes('combo familiar')) {
+      cajas8 += qty;
+      cajas1012 += qty;
+    } else if (tamano.includes('8"')) {
+      cajas8 += qty;
+    } else {
+      cajas1012 += qty;
+    }
+  });
+  return { cajas8, cajas1012 };
+}
+
+export const CAPACIDAD_DIARIA_PIZZAS = 200;
+
+export function calcularUnidadesOrden(items) {
+  return (items || []).reduce((acc, it) => {
+    const qty = Math.max(1, Number(it.cantidad || 1));
+    const nombre = (it.nombre || '').toLowerCase();
+    if (nombre.includes('2 pizzas personales') || nombre.includes('combo familiar')) {
+      return acc + qty * 2;
+    }
+    return acc + qty;
+  }, 0);
+}
+
+export function evaluarCartera(cxc) {
+  if (!cxc || cxc.estado === 'Pagado') {
+    return {
+      nivel: 'pagado',
+      diasAtraso: 0,
+      diasRestantes: 0,
+      label: 'Pagado',
+      badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    };
+  }
+  const iso = cxc.fechaVencimiento;
+  if (!iso) {
+    return {
+      nivel: 'al_dia',
+      diasAtraso: 0,
+      diasRestantes: 7,
+      label: 'Al día',
+      badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    };
+  }
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const [y, m, d] = iso.split('-').map(Number);
+  const due = new Date(y, (m || 1) - 1, d || 1);
+  due.setHours(0, 0, 0, 0);
+  const diffDays = Math.round((today.getTime() - due.getTime()) / 86400000);
+
+  if (diffDays > 0) {
+    return {
+      nivel: 'vencida',
+      diasAtraso: diffDays,
+      diasRestantes: 0,
+      label: `Vencida · ${diffDays} día${diffDays === 1 ? '' : 's'} atraso`,
+      badgeClass: 'bg-red-100 text-red-800 border-red-300',
+    };
+  }
+  const restantes = Math.abs(diffDays);
+  if (restantes <= 3) {
+    return {
+      nivel: 'por_vencer',
+      diasAtraso: 0,
+      diasRestantes: restantes,
+      label: restantes === 0 ? 'Vence hoy' : `Por vencer (${restantes} d)`,
+      badgeClass: 'bg-amber-100 text-amber-900 border-amber-300',
+    };
+  }
+  return {
+    nivel: 'al_dia',
+    diasAtraso: 0,
+    diasRestantes: restantes,
+    label: `Al día (${restantes} d)`,
+    badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  };
+}
+
+export function imprimirArqueoCaja(arqueo) {
+  const html = `<!doctype html>
+  <html lang="es"><head><meta charset="utf-8"><title>Arqueo de Caja — Arte y Pizza</title>
+  <style>
+    body { font-family: monospace; color: #000; background: #fff; padding: 18px; max-width: 380px; margin: 0 auto; font-size: 12px; }
+    .center { text-align: center; }
+    .line { border-top: 1px dashed #000; margin: 10px 0; }
+    table { width: 100%; border-collapse: collapse; }
+    td { padding: 4px 0; }
+    .right { text-align: right; }
+  </style></head><body>
+    <div class="center">
+      <strong style="font-size:15px;">ARQUEO Y CIERRE DE CAJA</strong><br/>
+      ARTE Y PIZZA · ${TELEFONO_VISIBLE}<br/>
+      ${arqueo.fecha} · ${arqueo.hora}
+    </div>
+    <div class="line"></div>
+    <div>Responsable: ${arqueo.responsable}</div>
+    <div>Órdenes válidas del turno: ${arqueo.totalOrdenes}</div>
+    <div class="line"></div>
+    <table>
+      <tr><td>Efectivo en local:</td><td class="right">${formatL2(arqueo.efectivoLocal)}</td></tr>
+      <tr><td>Efectivo en motorista:</td><td class="right">${formatL2(arqueo.efectivoMotorista)}</td></tr>
+      <tr><td>Transferencias verificadas:</td><td class="right">${formatL2(arqueo.transferencias)}</td></tr>
+      <tr><td>Tarjeta (POS):</td><td class="right">${formatL2(arqueo.tarjetaPos)}</td></tr>
+      <tr><td>Crédito / PedidosYa:</td><td class="right">${formatL2(arqueo.creditoYApps)}</td></tr>
+      <tr><td><strong>TOTAL FACTURADO:</strong></td><td class="right"><strong>${formatL2(arqueo.totalVentas)}</strong></td></tr>
+    </table>
+    <div class="line"></div>
+    <table>
+      <tr><td>Efectivo esperado total:</td><td class="right">${formatL2(arqueo.efectivoTotal)}</td></tr>
+      <tr><td>Efectivo físico contado:</td><td class="right">${formatL2(arqueo.efectivoContado)}</td></tr>
+      <tr><td><strong>DIFERENCIA:</strong></td><td class="right"><strong>${formatL2(arqueo.diferencia)}</strong></td></tr>
+    </table>
+    ${arqueo.notas ? `<div class="line"></div><div>Obs: ${arqueo.notas}</div>` : ''}
+    <div class="line"></div>
+    <div class="center">Firma cierre: ______________________</div>
+    <script>window.onload = function(){ window.print(); }</script>
+  </body></html>`;
+
+  const win = window.open('', '_blank', 'width=420,height=640');
   if (win) {
     win.document.write(html);
     win.document.close();
