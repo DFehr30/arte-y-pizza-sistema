@@ -12,6 +12,13 @@ import {
   Percent,
   ExternalLink,
   Tag,
+  Store,
+  Ticket,
+  Megaphone,
+  Truck,
+  Clock,
+  Power,
+  Save,
 } from 'lucide-react';
 import {
   DEFAULT_CATALOGO,
@@ -21,15 +28,50 @@ import {
 } from '../data/initialData';
 import ConfirmModal from './ConfirmModal';
 
-const CATEGORIAS_EDIT = ['Promos', 'Combos', 'Pizzas clásicas', 'Especiales'];
+const CATEGORIAS_EDIT = ['Promos', 'Combos', 'Pizzas clásicas', 'Especiales', 'Extras y Acompañamientos'];
 
 export default function MenuPromosView({
   catalogo,
+  configTienda,
+  cupones,
   onSaveCatalogo,
+  onSaveConfigTienda,
+  onSaveCupones,
   menuPublicUrl,
   onChangeMenuPublicUrl,
   showToast,
 }) {
+  const [subTab, setSubTab] = useState('productos'); // 'productos' | 'tienda' | 'cupones'
+  const [tiendaDraft, setTiendaDraft] = useState(() => ({
+    estadoTienda: configTienda?.estadoTienda || 'abierto',
+    tiempoEstimado: configTienda?.tiempoEstimado || '25–35 min',
+    horarioTexto: configTienda?.horarioTexto || 'Lun–Dom 11:00 AM – 9:30 PM',
+    bannerActivo: configTienda?.bannerActivo !== false,
+    bannerTexto: configTienda?.bannerTexto || '',
+    tarifaEnvio: configTienda?.tarifaEnvio ?? 50,
+    envioGratisDesde: configTienda?.envioGratisDesde ?? 500,
+  }));
+  const [confirmSaveTienda, setConfirmSaveTienda] = useState(false);
+
+  const [newCupon, setNewCupon] = useState({
+    codigo: '',
+    descuentoPct: 15,
+    descripcion: '',
+  });
+  const [confirmDeleteCupon, setConfirmDeleteCupon] = useState(null);
+
+  useEffect(() => {
+    if (!configTienda) return;
+    setTiendaDraft({
+      estadoTienda: configTienda.estadoTienda || 'abierto',
+      tiempoEstimado: configTienda.tiempoEstimado || '25–35 min',
+      horarioTexto: configTienda.horarioTexto || 'Lun–Dom 11:00 AM – 9:30 PM',
+      bannerActivo: configTienda.bannerActivo !== false,
+      bannerTexto: configTienda.bannerTexto || '',
+      tarifaEnvio: configTienda.tarifaEnvio ?? 50,
+      envioGratisDesde: configTienda.envioGratisDesde ?? 500,
+    });
+  }, [configTienda]);
   const [filtroVisibilidad, setFiltroVisibilidad] = useState('todas'); // 'todas' | 'visibles' | 'ocultas'
   const [editModal, setEditModal] = useState(null); // item draft
   const [confirmPublish, setConfirmPublish] = useState(null); // draft waiting final publish confirmation
@@ -214,8 +256,417 @@ export default function MenuPromosView({
     }
   };
 
+
+  const handleConfirmSaveTienda = () => {
+    const clean = {
+      estadoTienda: tiendaDraft.estadoTienda || 'abierto',
+      tiempoEstimado: (tiendaDraft.tiempoEstimado || '25–35 min').trim(),
+      horarioTexto: (tiendaDraft.horarioTexto || 'Lun–Dom 11:00 AM – 9:30 PM').trim(),
+      bannerActivo: Boolean(tiendaDraft.bannerActivo),
+      bannerTexto: (tiendaDraft.bannerTexto || '').trim(),
+      tarifaEnvio: Math.max(0, Number(tiendaDraft.tarifaEnvio) || 0),
+      envioGratisDesde: Math.max(0, Number(tiendaDraft.envioGratisDesde) || 0),
+    };
+    onSaveConfigTienda(clean);
+    setConfirmSaveTienda(false);
+  };
+
+  const handleAddCupon = (e) => {
+    e.preventDefault();
+    const code = (newCupon.codigo || '').trim().toUpperCase().replace(/\s+/g, '');
+    const pct = Math.min(80, Math.max(1, Number(newCupon.descuentoPct) || 0));
+    if (!code) {
+      showToast('Escribe un código de cupón (Ej. ARTE20)', 'warning');
+      return;
+    }
+    if ((cupones || []).some((c) => (c.codigo || '').toUpperCase() === code)) {
+      showToast('Ya existe un cupón con ese código', 'warning');
+      return;
+    }
+    const created = {
+      id: `cup_${Date.now()}`,
+      codigo: code,
+      descuentoPct: pct,
+      descripcion: (newCupon.descripcion || 'Promoción especial').trim(),
+      activo: true,
+      usos: 0,
+    };
+    onSaveCupones([created, ...(cupones || [])], `Cupón ${code} (${pct}% OFF) publicado en Firebase`);
+    setNewCupon({ codigo: '', descuentoPct: 15, descripcion: '' });
+  };
+
+  const handleToggleCupon = (cup) => {
+    const next = (cupones || []).map((c) =>
+      c.id === cup.id ? { ...c, activo: !c.activo } : c
+    );
+    onSaveCupones(next, `Cupón ${cup.codigo}: ${cup.activo ? 'Pausado' : 'Activado'}`);
+  };
+
+  const handleConfirmDeleteCupon = () => {
+    if (!confirmDeleteCupon) return;
+    const next = (cupones || []).filter((c) => c.id !== confirmDeleteCupon.id);
+    onSaveCupones(next, `Cupón ${confirmDeleteCupon.codigo} eliminado`);
+    setConfirmDeleteCupon(null);
+  };
+
   return (
     <div className="space-y-4">
+      {/* Sub-tabs: Productos vs Tienda/Envío/Banner vs Cupones */}
+      <div className="bg-white rounded-2xl border border-stone-200 p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSubTab('productos')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition ${
+              subTab === 'productos'
+                ? 'bg-[#1B4332] text-white shadow-sm'
+                : 'bg-stone-100 text-gray-700 hover:bg-stone-200'
+            }`}
+          >
+            <Tag className="w-3.5 h-3.5" />
+            Productos y Precios ({catalogo.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('tienda')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition ${
+              subTab === 'tienda'
+                ? 'bg-[#1B4332] text-white shadow-sm'
+                : 'bg-stone-100 text-gray-700 hover:bg-stone-200'
+            }`}
+          >
+            <Store className="w-3.5 h-3.5" />
+            Tienda, Envío y Banner
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                tiendaDraft.estadoTienda === 'abierto'
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : tiendaDraft.estadoTienda === 'alta_demanda'
+                  ? 'bg-amber-100 text-amber-900'
+                  : 'bg-red-100 text-red-800'
+              }`}
+            >
+              {tiendaDraft.estadoTienda === 'abierto'
+                ? 'Abierto'
+                : tiendaDraft.estadoTienda === 'alta_demanda'
+                ? 'Alta demanda'
+                : 'Cerrado'}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('cupones')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition ${
+              subTab === 'cupones'
+                ? 'bg-[#8B261D] text-white shadow-sm'
+                : 'bg-stone-100 text-gray-700 hover:bg-stone-200'
+            }`}
+          >
+            <Ticket className="w-3.5 h-3.5" />
+            Cupones ({(cupones || []).filter((c) => c.activo).length} activos)
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleOpenMenuClient}
+          className="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-gray-800 text-xs font-bold flex items-center gap-1.5"
+        >
+          <ExternalLink className="w-3.5 h-3.5" />
+          Ver Menú del Cliente
+        </button>
+      </div>
+
+      {subTab === 'tienda' && (
+        <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm space-y-5">
+          <div>
+            <h2 className="font-extrabold text-gray-900 text-base flex items-center gap-2">
+              <Store className="w-5 h-5 text-[#1B4332]" />
+              Control en vivo de la Tienda, Tarifa de Envío y Banner Promocional
+            </h2>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Estos cambios se publican al instante en Firebase (/config_tienda) y se reflejan automáticamente en el Menú del cliente (App 1).
+            </p>
+          </div>
+
+          {/* Store Status 3-way Switch */}
+          <div className="space-y-2">
+            <label className="block text-xs font-extrabold text-gray-800 flex items-center gap-1.5">
+              <Power className="w-4 h-4 text-[#8B261D]" />
+              Estado operativo de la cocina
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              {[
+                {
+                  id: 'abierto',
+                  title: 'Abierto (Normal)',
+                  desc: 'Recibe pedidos inmediatos y programados normalmente.',
+                  activeCls: 'border-emerald-600 bg-emerald-50 text-emerald-950',
+                },
+                {
+                  id: 'alta_demanda',
+                  title: 'Alta demanda',
+                  desc: 'Muestra aviso de espera mayor en el menú sin bloquear pedidos.',
+                  activeCls: 'border-amber-500 bg-amber-50 text-amber-950',
+                },
+                {
+                  id: 'cerrado',
+                  title: 'Cerrado temporalmente',
+                  desc: 'Muestra el horario y solo permite enviar pedidos programados.',
+                  activeCls: 'border-red-600 bg-red-50 text-red-950',
+                },
+              ].map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setTiendaDraft({ ...tiendaDraft, estadoTienda: st.id })}
+                  className={`p-3.5 rounded-2xl border-2 text-left transition ${
+                    tiendaDraft.estadoTienda === st.id
+                      ? st.activeCls
+                      : 'border-stone-200 bg-white hover:bg-stone-50 text-gray-700'
+                  }`}
+                >
+                  <div className="font-extrabold text-sm">{st.title}</div>
+                  <div className="text-[11px] opacity-80 mt-0.5">{st.desc}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Estimated time + Schedule */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div>
+              <label className="block font-bold text-gray-700 mb-1 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-[#1B4332]" />
+                Tiempo estimado de entrega visible al cliente
+              </label>
+              <input
+                type="text"
+                value={tiendaDraft.tiempoEstimado}
+                onChange={(e) => setTiendaDraft({ ...tiendaDraft, tiempoEstimado: e.target.value })}
+                placeholder="Ej. 25–35 min o 40–50 min"
+                className="w-full px-3 py-2.5 rounded-xl border border-stone-300 font-bold"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">
+                Horario de atención mostrado cuando está cerrado
+              </label>
+              <input
+                type="text"
+                value={tiendaDraft.horarioTexto}
+                onChange={(e) => setTiendaDraft({ ...tiendaDraft, horarioTexto: e.target.value })}
+                placeholder="Ej. Lun–Dom 11:00 AM – 9:30 PM"
+                className="w-full px-3 py-2.5 rounded-xl border border-stone-300"
+              />
+            </div>
+          </div>
+
+          {/* Shipping Fee */}
+          <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200 space-y-3 text-xs">
+            <div className="font-extrabold text-gray-900 flex items-center gap-1.5">
+              <Truck className="w-4 h-4 text-[#1B4332]" />
+              Tarifa de envío a domicilio (Recoger en local siempre es L 0)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">
+                  Costo estándar de envío (Lempiras)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={tiendaDraft.tarifaEnvio}
+                  onChange={(e) => setTiendaDraft({ ...tiendaDraft, tarifaEnvio: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white font-extrabold"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">
+                  Envío GRATIS en compras desde (L · 0 para desactivar)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={tiendaDraft.envioGratisDesde}
+                  onChange={(e) =>
+                    setTiendaDraft({ ...tiendaDraft, envioGratisDesde: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white font-extrabold"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Live Promotional Banner */}
+          <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-3 text-xs">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <span className="font-extrabold text-amber-950 flex items-center gap-1.5">
+                <Megaphone className="w-4 h-4 text-[#8B261D]" />
+                Cintillo promocional superior en el Menú del cliente
+              </span>
+              <label className="flex items-center gap-2 font-bold text-amber-900 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(tiendaDraft.bannerActivo)}
+                  onChange={(e) =>
+                    setTiendaDraft({ ...tiendaDraft, bannerActivo: e.target.checked })
+                  }
+                />
+                Mostrar cintillo activo
+              </label>
+            </div>
+            <input
+              type="text"
+              value={tiendaDraft.bannerTexto}
+              onChange={(e) => setTiendaDraft({ ...tiendaDraft, bannerTexto: e.target.value })}
+              placeholder="Ej. Hoy 20% OFF en Combo Familiar · Reserva tu evento con 50% de anticipo"
+              className="w-full px-3 py-2.5 rounded-xl border border-amber-300 bg-white font-semibold"
+            />
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setConfirmSaveTienda(true)}
+              className="px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#143326] text-white text-xs font-extrabold flex items-center gap-2 shadow-sm"
+            >
+              <Save className="w-4 h-4" />
+              Guardar y publicar en vivo
+            </button>
+          </div>
+        </div>
+      )}
+
+      {subTab === 'cupones' && (
+        <div className="space-y-4">
+          <form
+            onSubmit={handleAddCupon}
+            className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm space-y-3"
+          >
+            <div>
+              <h2 className="font-extrabold text-gray-900 text-base flex items-center gap-2">
+                <Ticket className="w-5 h-5 text-[#8B261D]" />
+                Gestor de cupones promocionales y regalías posventa
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Los códigos activos aquí pueden canjearse directamente en el carrito del Menú (App 1) y actualizan su contador de usos.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">
+              <div className="sm:col-span-3">
+                <label className="block font-bold text-gray-700 mb-1">Código *</label>
+                <input
+                  type="text"
+                  value={newCupon.codigo}
+                  onChange={(e) =>
+                    setNewCupon({ ...newCupon, codigo: e.target.value.toUpperCase() })
+                  }
+                  placeholder="Ej. PIZZA15"
+                  className="w-full px-3 py-2 rounded-xl border border-stone-300 font-mono font-extrabold uppercase"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-gray-700 mb-1">% OFF *</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="80"
+                  value={newCupon.descuentoPct}
+                  onChange={(e) => setNewCupon({ ...newCupon, descuentoPct: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-stone-300 font-extrabold"
+                />
+              </div>
+              <div className="sm:col-span-5">
+                <label className="block font-bold text-gray-700 mb-1">Motivo / Campaña</label>
+                <input
+                  type="text"
+                  value={newCupon.descripcion}
+                  onChange={(e) => setNewCupon({ ...newCupon, descripcion: e.target.value })}
+                  placeholder="Ej. Campaña Instagram / Regalía cliente"
+                  className="w-full px-3 py-2 rounded-xl border border-stone-300"
+                />
+              </div>
+              <div className="sm:col-span-2 flex items-end">
+                <button
+                  type="submit"
+                  className="w-full py-2 px-3 rounded-xl bg-[#8B261D] hover:bg-[#731F17] text-white font-extrabold flex items-center justify-center gap-1"
+                >
+                  <Plus className="w-4 h-4" />
+                  Crear
+                </button>
+              </div>
+            </div>
+          </form>
+
+          {(cupones || []).length === 0 ? (
+            <div className="bg-white rounded-2xl border border-stone-200 p-8 text-center text-xs text-gray-500">
+              No hay cupones creados todavía. Crea uno arriba para campañas de redes o regalías posventa.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {(cupones || []).map((cup) => (
+                <div
+                  key={cup.id}
+                  className={`bg-white rounded-2xl border p-4 shadow-sm flex items-center justify-between gap-3 ${
+                    cup.activo ? 'border-emerald-200' : 'border-stone-200 opacity-75'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono font-black text-base text-gray-900">
+                        {cup.codigo}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-[#FDE047] text-gray-900 text-[10px] font-extrabold">
+                        {cup.descuentoPct}% OFF
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                          cup.activo
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-stone-200 text-stone-700'
+                        }`}
+                      >
+                        {cup.activo ? 'Activo' : 'Pausado'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-gray-600 mt-1">{cup.descripcion}</p>
+                    <div className="text-[11px] text-gray-400 font-semibold mt-0.5">
+                      Usos acumulados: <strong className="text-gray-700">{cup.usos || 0}</strong>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleCupon(cup)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                        cup.activo
+                          ? 'bg-amber-100 hover:bg-amber-200 text-amber-900'
+                          : 'bg-[#1B4332] hover:bg-[#143326] text-white'
+                      }`}
+                    >
+                      {cup.activo ? 'Pausar' : 'Activar'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteCupon(cup)}
+                      className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700"
+                      title="Eliminar cupón"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {subTab === 'productos' && (
+      <div className="space-y-4">
       {/* Header Banner */}
       <div className="bg-white rounded-2xl border border-stone-200 p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -438,6 +889,9 @@ export default function MenuPromosView({
           );
         })}
       </div>
+
+      </div>
+      )}
 
       {/* Edit / Create Product Modal */}
       {editModal && (
@@ -795,7 +1249,7 @@ export default function MenuPromosView({
           >
             <h3 className="font-extrabold text-gray-900 text-base">Reiniciar precios y menú</h3>
             <p className="text-xs text-gray-600">
-              Se restaurarán los 8 productos y precios originales de Arte y Pizza. Tus pedidos,
+              Se restaurarán los productos, combos y acompañamientos base de Arte y Pizza (sin 48 h ni bebidas). Tus pedidos,
               clientes e inventario <strong>no</strong> se borrarán.
             </p>
             <div className="flex justify-end gap-2">
@@ -880,6 +1334,32 @@ export default function MenuPromosView({
         variant="warning"
         onConfirm={handleQuitarDescuentos}
         onCancel={() => setConfirmClearDiscounts(false)}
+      />
+
+      <ConfirmModal
+        open={confirmSaveTienda}
+        title="Publicar cambios de Tienda, Envío y Banner"
+        message="¿Confirmas que deseas actualizar el estado de la tienda, el tiempo estimado, la tarifa de envío y el cintillo promocional en el Menú del cliente?"
+        detail={`Estado: ${tiendaDraft.estadoTienda.toUpperCase()} · Tiempo: ${tiendaDraft.tiempoEstimado} · Envío: L ${tiendaDraft.tarifaEnvio} (Gratis desde L ${tiendaDraft.envioGratisDesde})`}
+        confirmText="Sí, publicar en vivo"
+        variant="primary"
+        onConfirm={handleConfirmSaveTienda}
+        onCancel={() => setConfirmSaveTienda(false)}
+      />
+
+      <ConfirmModal
+        open={Boolean(confirmDeleteCupon)}
+        title="Eliminar cupón de descuento"
+        message="¿Seguro que deseas eliminar este código promocional de Firebase? Los clientes ya no podrán canjearlo."
+        detail={
+          confirmDeleteCupon
+            ? `${confirmDeleteCupon.codigo} (${confirmDeleteCupon.descuentoPct}% OFF) — ${confirmDeleteCupon.descripcion}`
+            : ''
+        }
+        confirmText="Sí, eliminar cupón"
+        variant="danger"
+        onConfirm={handleConfirmDeleteCupon}
+        onCancel={() => setConfirmDeleteCupon(null)}
       />
     </div>
   );

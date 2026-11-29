@@ -755,7 +755,33 @@ export default function CajaView({
                             {order.cliente} ·{' '}
                             <span className="font-normal text-gray-600">{order.telefono}</span>
                           </div>
-                          <div className="text-xs text-gray-600">{order.direccion}</div>
+                          <div className="text-xs text-gray-600 flex items-center gap-1.5 flex-wrap">
+                            <span>{order.direccion}</span>
+                            {order.ubicacionGps && (
+                              <a
+                                href={order.ubicacionGps}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[10px] hover:underline"
+                              >
+                                GPS Maps
+                              </a>
+                            )}
+                          </div>
+                          {(order.cuponCodigo || Number(order.envio) > 0) && (
+                            <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                              {order.cuponCodigo && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#FDE047] text-gray-900 text-[10px] font-extrabold">
+                                  Cupón {order.cuponCodigo} (-{formatL2(order.descuentoCupon || 0)})
+                                </span>
+                              )}
+                              {Number(order.envio) > 0 && (
+                                <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 text-[10px] font-bold">
+                                  Envío: {formatL2(order.envio)}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                         <div className="text-right shrink-0">
                           <div className="font-extrabold text-base text-[#1B4332]">

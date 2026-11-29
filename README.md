@@ -1,10 +1,10 @@
-# Sistema Arte y Pizza — Control Operativo (App 2 · v4.0)
+# Sistema Arte y Pizza — Control Operativo (App 2 · v4.2)
 
-Sistema interno BPM + CRM listo para operación real (Modo Empresa en blanco) y presentación académica (Modo Simulación de Clase), sincronizado 100 % en tiempo real vía Firebase (`https://arte-y-pizza-default-rtdb.firebaseio.com`).
+Sistema interno BPM + CRM sincronizado 100 % en tiempo real vía Firebase (`https://arte-y-pizza-default-rtdb.firebaseio.com`) con la **App 1 — Menú de Pedidos**.
 
-## Novedades v4.0
-- **Modo Empresa (En Blanco) vs. Simulación de Clase:** Arranque limpio sin datos falsos; un botón carga una simulación completa para exposición y otro deja el sistema en blanco para la pizzería.
-- **Confirmación obligatoria en decisiones importantes:** Ventana de confirmación con **Confirmar / Cancelar** al borrar clientes, insumos, cuentas, motoristas, cerrar caja, cargar simulación o limpiar la base.
-- **CRUD completo:** Editar y eliminar en Clientes, Inventario y Cobros (con abonos parciales y saldos manuales).
-- **Historial buscable de órdenes:** Búsqueda por número, cliente, canal o estado con reimpresión de ticket y comanda.
-- **Administración en Firebase:** Cambio de contraseñas por puesto, activación/desactivación de acceso rápido demo, gestión de motoristas y capacidad diaria.
+## Novedades v4.2
+- **Control en vivo del Menú (Tienda, Envío y Banner):** Interruptor *Abierto / Alta demanda / Cerrado*, tiempo estimado editable, horario visible, cintillo promocional en vivo y tarifa de envío con envío gratis por monto mínimo (`/config_tienda`).
+- **Gestor de Cupones en Firebase (`/cupones`):** Creación, activación/pausa, contador de usos y eliminación con confirmación.
+- **Catálogo actualizado sin "48 h" ni bebidas:** Combo Familiar con *Pan con ajo artesanal* y nueva categoría *Extras y Acompañamientos*.
+- **Motorista con Google Maps:** Botón directo para abrir la ubicación GPS enviada por el cliente (o buscar la dirección).
+- **Resumen con Top 5 productos más vendidos:** Ranking automático por unidades y monto facturado.

@@ -35,6 +35,8 @@ import {
   DEFAULT_CATALOGO,
   DEFAULT_INVENTARIO,
   DEFAULT_CONFIG_SISTEMA,
+  DEFAULT_CONFIG_TIENDA,
+  DEFAULT_CUPONES,
   OPCIONES_REGALIA,
   cleanDbUrl,
   calcularCajasPorOrden,
@@ -108,6 +110,8 @@ const FB_NODES = {
   LIMPIEZA: 'limpieza_turno',
   CIERRES: 'cierres_caja',
   CONFIG_SISTEMA: 'config_sistema',
+  CONFIG_TIENDA: 'config_tienda',
+  CUPONES: 'cupones',
 };
 
 function loadLS(key, fallback) {
@@ -227,6 +231,10 @@ export default function App() {
     loadLS(LS_KEYS.LIMPIEZA, { mesas: false, utensilios: false, horno: false })
   );
   const [cierresCaja, setCierresCaja] = useState(() => loadLS(LS_KEYS.CIERRES, []));
+  const [configTienda, setConfigTienda] = useState(() =>
+    loadLS(LS_KEYS.CONFIG_TIENDA, DEFAULT_CONFIG_TIENDA)
+  );
+  const [cupones, setCupones] = useState(() => loadLS(LS_KEYS.CUPONES, DEFAULT_CUPONES));
 
   const [toast, setToast] = useState(null);
   const prevOnlineCountRef = useRef(0);
@@ -254,6 +262,8 @@ export default function App() {
   useEffect(() => saveLS(LS_KEYS.RECLAMOS, reclamos), [reclamos]);
   useEffect(() => saveLS(LS_KEYS.LIMPIEZA, limpieza), [limpieza]);
   useEffect(() => saveLS(LS_KEYS.CIERRES, cierresCaja), [cierresCaja]);
+  useEffect(() => saveLS(LS_KEYS.CONFIG_TIENDA, configTienda), [configTienda]);
+  useEffect(() => saveLS(LS_KEYS.CUPONES, cupones), [cupones]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -428,9 +438,15 @@ export default function App() {
 
       if (recentlyWrote) return;
 
-      // 2. Config Sistema
+      // 2. Config Sistema, Tienda & Cupones
       if (root[FB_NODES.CONFIG_SISTEMA]) {
         setConfigSistema(mergeConfig(root[FB_NODES.CONFIG_SISTEMA]));
+      }
+      if (root[FB_NODES.CONFIG_TIENDA] && typeof root[FB_NODES.CONFIG_TIENDA] === 'object') {
+        setConfigTienda({ ...DEFAULT_CONFIG_TIENDA, ...root[FB_NODES.CONFIG_TIENDA] });
+      }
+      if (root[FB_NODES.CUPONES] !== undefined) {
+        setCupones(toArray(root[FB_NODES.CUPONES]));
       }
 
       // 3. Catalog (preserve starter menu only if Firebase catalog is completely empty)
@@ -571,6 +587,25 @@ export default function App() {
       if (toastMsg) showToast(toastMsg);
     },
     [fbUrl, broadcastChange, showToast]
+  );
+
+  const handleSaveConfigTienda = useCallback(
+    async (nextTienda) => {
+      const merged = { ...DEFAULT_CONFIG_TIENDA, ...nextTienda };
+      setConfigTienda(merged);
+      await pushFirebaseNode(FB_NODES.CONFIG_TIENDA, merged);
+      showToast('Configuración de tienda, envío y banner publicada en vivo');
+    },
+    [pushFirebaseNode, showToast]
+  );
+
+  const handleSaveCupones = useCallback(
+    async (nextCupones, toastMsg) => {
+      setCupones(nextCupones);
+      await pushFirebaseNode(FB_NODES.CUPONES, nextCupones);
+      if (toastMsg) showToast(toastMsg);
+    },
+    [pushFirebaseNode, showToast]
   );
 
   const nextOrderNumber = useMemo(() => {
@@ -720,6 +755,10 @@ export default function App() {
       cliente: order.cliente,
       telefono: order.telefono || '',
       direccion: order.direccion || '',
+      ubicacionGps: order.ubicacionGps || '',
+      envio: Number(order.envio || 0),
+      cuponCodigo: order.cuponCodigo || '',
+      descuentoCupon: Number(order.descuentoCupon || 0),
       rtn: order.rtn || '',
       metodoPago: order.metodoPago || 'Efectivo',
       referenciaPago: refValidada || order.referenciaPago || '',
@@ -1543,7 +1582,11 @@ export default function App() {
         {activeTab === 'menu_promos' && (
           <MenuPromosView
             catalogo={catalogo}
+            configTienda={configTienda}
+            cupones={cupones}
             onSaveCatalogo={handleSaveCatalogo}
+            onSaveConfigTienda={handleSaveConfigTienda}
+            onSaveCupones={handleSaveCupones}
             menuPublicUrl={menuPublicUrl}
             onChangeMenuPublicUrl={handleChangeMenuPublicUrl}
             showToast={showToast}
@@ -1742,7 +1785,7 @@ export default function App() {
               </button>
             </div>
             <p className="text-xs text-gray-600">
-              Todos los módulos de Arte y Pizza se sincronizan en tiempo real en Firebase Realtime Database (12 nodos):
+              Todos los módulos de Arte y Pizza se sincronizan en tiempo real en Firebase Realtime Database (14 nodos):
             </p>
             <div className="bg-stone-50 border border-stone-200 rounded-xl p-3 text-[11px] font-mono text-gray-700 grid grid-cols-2 gap-1">
               <span>/pedidos_online</span>
@@ -1757,6 +1800,8 @@ export default function App() {
               <span>/limpieza_turno</span>
               <span>/cierres_caja</span>
               <span>/config_sistema</span>
+              <span>/config_tienda</span>
+              <span>/cupones</span>
             </div>
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">

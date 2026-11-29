@@ -17,6 +17,8 @@ export const LS_KEYS = {
   RECLAMOS: 'arte_y_pizza_reclamos_crm_v31',
   CIERRES: 'arte_y_pizza_cierres_caja_v32',
   CONFIG_SISTEMA: 'arte_y_pizza_config_sistema_v40',
+  CONFIG_TIENDA: 'arte_y_pizza_config_tienda_v42',
+  CUPONES: 'arte_y_pizza_cupones_v42',
 };
 
 export const CHANNEL_NAME = 'arte_y_pizza_sync_v3';
@@ -123,7 +125,7 @@ export const DEFAULT_CATALOGO = [
   {
     id: 'combo_duo',
     nombre: '2 Pizzas Personales (8")',
-    descripcion: 'Dos pizzas artesanales de 8" recién horneadas con masa fermentada 48 h. Ideales para compartir.',
+    descripcion: 'Dos pizzas artesanales de 8" recién horneadas con masa artesanal. Ideales para compartir.',
     categoria: 'Promos',
     imagen: 'https://images.unsplash.com/photo-1604382354936-07c5d9983bd3?auto=format&fit=crop&w=640&q=80',
     rating: 4.9,
@@ -144,7 +146,7 @@ export const DEFAULT_CATALOGO = [
   {
     id: 'combo_familiar',
     nombre: 'Combo Familiar Arte y Pizza',
-    descripcion: '1 Pizza Familiar (12") + 1 Pizza Personal (8") + bebida familiar de 2 litros.',
+    descripcion: '1 Pizza Familiar (12") + 1 Pizza Personal (8") + Pan con ajo artesanal recién horneado.',
     categoria: 'Combos',
     imagen: 'https://images.unsplash.com/photo-1590947132387-155cc02f3212?auto=format&fit=crop&w=640&q=80',
     rating: 4.8,
@@ -179,7 +181,7 @@ export const DEFAULT_CATALOGO = [
   {
     id: 'margarita',
     nombre: 'Margarita Artesanal',
-    descripcion: 'Masa fermentada 48 horas, salsa de tomate natural, mozzarella fresca y hojas de albahaca.',
+    descripcion: 'Masa artesanal recién estirada, salsa de tomate natural, mozzarella fresca y hojas de albahaca.',
     categoria: 'Pizzas clásicas',
     imagen: 'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&w=640&q=80',
     rating: 4.7,
@@ -250,6 +252,74 @@ export const DEFAULT_CATALOGO = [
     oculto: false,
     esCombo: false,
     precios: { '8"': 155, '10"': 220, '12"': 295 },
+  },
+  {
+    id: 'extra_pan_ajo',
+    nombre: 'Pan con ajo artesanal',
+    descripcion: 'Porción de 6 piezas de pan artesanal horneado con mantequilla de ajo, orégano y parmesano.',
+    categoria: 'Extras y Acompañamientos',
+    imagen: 'https://images.unsplash.com/photo-1573140401552-3fab0b24306f?auto=format&fit=crop&w=640&q=80',
+    rating: 4.9,
+    resenas: 84,
+    masVendido: true,
+    descuentoPct: 0,
+    disponible: true,
+    oculto: false,
+    esCombo: true,
+    esExtra: true,
+    precios: { Único: 85 },
+    especialidades: ['Tradicional (6 piezas)', 'Con queso mozzarella gratinado'],
+  },
+  {
+    id: 'extra_palitos_queso',
+    nombre: 'Palitos de queso mozzarella',
+    descripcion: 'Crujientes tiras de masa artesanal cubiertas con mozzarella fundida, acompañadas de salsa marinara.',
+    categoria: 'Extras y Acompañamientos',
+    imagen: 'https://images.unsplash.com/photo-1548340748-6d2b7d7da280?auto=format&fit=crop&w=640&q=80',
+    rating: 4.8,
+    resenas: 67,
+    masVendido: false,
+    descuentoPct: 0,
+    disponible: true,
+    oculto: false,
+    esCombo: true,
+    esExtra: true,
+    precios: { Único: 115 },
+    especialidades: ['Orden regular (8 palitos)'],
+  },
+  {
+    id: 'extra_salsa_marinara',
+    nombre: 'Salsa marinara extra',
+    descripcion: 'Porción adicional de nuestra salsa natural de tomate sazonada con especias italianas.',
+    categoria: 'Extras y Acompañamientos',
+    imagen: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=640&q=80',
+    rating: 4.8,
+    resenas: 41,
+    masVendido: false,
+    descuentoPct: 0,
+    disponible: true,
+    oculto: false,
+    esCombo: true,
+    esExtra: true,
+    precios: { Único: 30 },
+    especialidades: ['Envase 4 oz'],
+  },
+  {
+    id: 'extra_dip_ajo',
+    nombre: 'Dip de mantequilla con ajo',
+    descripcion: 'Aderezo cremoso de mantequilla con ajo y perejil ideal para los bordes de tu pizza.',
+    categoria: 'Extras y Acompañamientos',
+    imagen: 'https://images.unsplash.com/photo-1472476443507-c7a5948772fc?auto=format&fit=crop&w=640&q=80',
+    rating: 4.9,
+    resenas: 59,
+    masVendido: false,
+    descuentoPct: 0,
+    disponible: true,
+    oculto: false,
+    esCombo: true,
+    esExtra: true,
+    precios: { Único: 25 },
+    especialidades: ['Envase 3 oz'],
   },
 ];
 
@@ -433,6 +503,7 @@ export const DEFAULT_ORDERS_INTERNAL = [
     cliente: 'María Fernanda López',
     telefono: '+504 9580-0389',
     direccion: 'Col. Tepeyac, Calle Principal #22',
+    ubicacionGps: 'https://www.google.com/maps?q=14.0885,-87.1912',
     rtn: '',
     metodoPago: 'Transferencia bancaria',
     referenciaPago: 'BAC-884120',
@@ -804,7 +875,7 @@ export const OPCIONES_REGALIA = [
   'Pizza personal (8") de cortesía en próximo pedido',
   'Cupón 25% de descuento en próxima compra',
   'Reposición inmediata sin costo',
-  'Bebida familiar (2L) de cortesía',
+  'Acompañamiento / extra artesanal de cortesía (Pan con ajo o Palitos de queso)',
   'Llamada de disculpa y seguimiento personalizado',
 ];
 
@@ -832,6 +903,15 @@ export function calcularCajasPorOrden(items) {
     const qty = Math.max(1, Number(it.cantidad || 1));
     const nombre = (it.nombre || '').toLowerCase();
     const tamano = (it.tamano || '').toLowerCase();
+    if (
+      it.esExtra ||
+      nombre.includes('salsa') ||
+      nombre.includes('dip') ||
+      nombre.includes('pan con ajo') ||
+      nombre.includes('palitos de queso')
+    ) {
+      return;
+    }
 
     if (nombre.includes('2 pizzas personales')) {
       cajas8 += qty * 2;
@@ -853,6 +933,15 @@ export function calcularUnidadesOrden(items) {
   return (items || []).reduce((acc, it) => {
     const qty = Math.max(1, Number(it.cantidad || 1));
     const nombre = (it.nombre || '').toLowerCase();
+    if (
+      it.esExtra ||
+      nombre.includes('salsa') ||
+      nombre.includes('dip') ||
+      nombre.includes('pan con ajo') ||
+      nombre.includes('palitos de queso')
+    ) {
+      return acc;
+    }
     if (nombre.includes('2 pizzas personales') || nombre.includes('combo familiar')) {
       return acc + qty * 2;
     }
@@ -983,6 +1072,10 @@ export function buildSimulationPayload() {
       cliente: 'Sofía Alejandra Mejía',
       telefono: '+504 9580-0389',
       direccion: 'Col. Lomas del Mayab, Bloque C #18',
+      ubicacionGps: 'https://www.google.com/maps?q=14.0842,-87.1856',
+      envio: 0,
+      cuponCodigo: '',
+      descuentoCupon: 0,
       rtn: '',
       metodoPago: 'Transferencia bancaria',
       referenciaPago: 'BAC-DEMO-9041',
@@ -1065,3 +1158,32 @@ export function buildSimulationPayload() {
     cierresCaja: [],
   };
 }
+
+export const DEFAULT_CONFIG_TIENDA = {
+  estadoTienda: 'abierto', // 'abierto' | 'alta_demanda' | 'cerrado'
+  tiempoEstimado: '25–35 min',
+  horarioTexto: 'Lun–Dom 11:00 AM – 9:30 PM',
+  bannerActivo: true,
+  bannerTexto: '¡Envío gratis en pedidos desde L 500! · Pizzas artesanales recién horneadas',
+  tarifaEnvio: 50,
+  envioGratisDesde: 500,
+};
+
+export const DEFAULT_CUPONES = [
+  {
+    id: 'cup_1',
+    codigo: 'ARTE20',
+    descuentoPct: 20,
+    descripcion: 'Promoción de bienvenida y redes sociales',
+    activo: true,
+    usos: 0,
+  },
+  {
+    id: 'cup_2',
+    codigo: 'REGALIA25',
+    descuentoPct: 25,
+    descripcion: 'Cupón de compensación posventa (PC-06)',
+    activo: true,
+    usos: 0,
+  },
+];

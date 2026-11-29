@@ -10,6 +10,7 @@ import {
   DollarSign,
   Printer,
   X,
+  ExternalLink,
 } from 'lucide-react';
 import { MOTORISTAS, formatL2, imprimirTicketCliente } from '../data/initialData';
 
@@ -311,7 +312,7 @@ export function MotoristaView({ ordenesInternas, onConfirmarEntrega }) {
                     </div>
                   </div>
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => openDeliveryModal(ord)}
@@ -321,12 +322,33 @@ export function MotoristaView({ ordenesInternas, onConfirmarEntrega }) {
                       Marcar entregado
                     </button>
                     <a
+                      href={
+                        ord.ubicacionGps
+                          ? ord.ubicacionGps
+                          : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                              `${ord.direccion || ''}, Tegucigalpa, Honduras`
+                            )}`
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`px-3 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1 transition ${
+                        ord.ubicacionGps
+                          ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm'
+                          : 'bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200'
+                      }`}
+                      title={ord.ubicacionGps ? 'Abrir pin GPS exacto en Google Maps' : 'Buscar dirección en Google Maps'}
+                    >
+                      <MapPin className="w-3.5 h-3.5" />
+                      {ord.ubicacionGps ? 'GPS Maps' : 'Maps'}
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
                       href={`https://wa.me/${(ord.telefono || '').replace(/\D/g, '') || '50495800389'}?text=${encodeURIComponent(
                         `Hola ${ord.cliente}, soy el repartidor de Arte y Pizza. Ya voy llegando con tu orden #${ord.numero}.`
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-3.5 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold flex items-center gap-1"
+                      className="px-3 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold flex items-center gap-1"
                     >
                       <MessageCircle className="w-4 h-4" />
                       Avisar

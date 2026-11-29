@@ -13,6 +13,7 @@ import {
   Gift,
   Plus,
   X,
+  Award,
 } from 'lucide-react';
 import { formatL2, OPCIONES_REGALIA } from '../data/initialData';
 
@@ -113,6 +114,22 @@ export default function ResumenView({
     });
     const causasOrdenadas = Object.entries(causasMap).sort((a, b) => b[1] - a[1]);
 
+    // Top 5 best-selling products from valid orders
+    const prodMap = {};
+    validas.forEach((o) => {
+      (o.items || []).forEach((it) => {
+        const key = (it.nombre || 'Producto').trim();
+        const qty = Math.max(1, Number(it.cantidad || 1));
+        const rev = qty * Number(it.precio || 0);
+        if (!prodMap[key]) prodMap[key] = { nombre: key, cantidad: 0, ingresos: 0 };
+        prodMap[key].cantidad += qty;
+        prodMap[key].ingresos += rev;
+      });
+    });
+    const topProductos = Object.values(prodMap)
+      .sort((a, b) => b.cantidad - a.cantidad || b.ingresos - a.ingresos)
+      .slice(0, 5);
+
     const bajoStock = (inventario || []).filter((i) => Number(i.stock) <= Number(i.minimo)).length;
     const porCobrar = (cobranza || [])
       .filter((c) => c.estado !== 'Pagado')
@@ -139,6 +156,7 @@ export default function ResumenView({
       reclamosPendientes,
       reclamosResueltos,
       causasOrdenadas,
+      topProductos,
       bajoStock,
       porCobrar,
     };
@@ -582,6 +600,64 @@ export default function ResumenView({
           </div>
         </div>
       </div>
+
+
+      {/* Top 5 Productos Más Vendidos */}
+      <section className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm space-y-3">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h3 className="font-extrabold text-gray-900 text-sm flex items-center gap-2">
+            <Award className="w-4 h-4 text-[#8B261D]" />
+            Top 5 productos más vendidos
+          </h3>
+          <span className="text-[11px] font-bold text-gray-500">
+            Calculado automáticamente con las órdenes válidas
+          </span>
+        </div>
+        {stats.topProductos.length === 0 ? (
+          <p className="text-xs text-gray-500">
+            Aún no hay ventas registradas para generar el ranking de productos.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {stats.topProductos.map((p, idx) => {
+              const maxQty = Math.max(1, stats.topProductos[0].cantidad);
+              const pct = Math.max(8, Math.round((p.cantidad / maxQty) * 100));
+              return (
+                <div key={p.nombre} className="space-y-1 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0 ${
+                          idx === 0
+                            ? 'bg-[#8B261D] text-white'
+                            : 'bg-stone-200 text-gray-800'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <span className="font-bold text-gray-900 truncate">{p.nombre}</span>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="font-extrabold text-[#1B4332]">{p.cantidad} ud.</span>
+                      <span className="text-gray-500 font-semibold w-24 text-right">
+                        {formatL2(p.ingresos)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="h-2 w-full bg-stone-100 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${
+                        idx === 0 ? 'bg-[#8B261D]' : 'bg-[#1B4332]'
+                      }`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* ==================== CRM: GESTIÓN DE RECLAMOS Y REGALÍAS (1-3 ESTRELLAS) ==================== */}
       <section className="bg-white rounded-2xl border border-stone-200 p-5 space-y-4">
