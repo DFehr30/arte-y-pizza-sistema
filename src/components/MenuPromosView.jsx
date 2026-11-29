@@ -60,6 +60,7 @@ export default function MenuPromosView({
   });
   const [confirmDeleteCupon, setConfirmDeleteCupon] = useState(null);
 
+  const configTiendaSig = JSON.stringify(configTienda || {});
   useEffect(() => {
     if (!configTienda) return;
     setTiendaDraft({
@@ -71,7 +72,7 @@ export default function MenuPromosView({
       tarifaEnvio: configTienda.tarifaEnvio ?? 50,
       envioGratisDesde: configTienda.envioGratisDesde ?? 500,
     });
-  }, [configTienda]);
+  }, [configTiendaSig]);
   const [filtroVisibilidad, setFiltroVisibilidad] = useState('todas'); // 'todas' | 'visibles' | 'ocultas'
   const [editModal, setEditModal] = useState(null); // item draft
   const [confirmPublish, setConfirmPublish] = useState(null); // draft waiting final publish confirmation
